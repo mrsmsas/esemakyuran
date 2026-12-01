@@ -94,7 +94,8 @@ function loginAdmin(username, password) {
   for (let i=1; i<data.length; i++) {
     const r = data[i];
     if (String(r[1]).trim()===username && String(r[2]).trim()===String(password).trim()) {
-      return { success:true, role:'admin', admin:{ nama:r[0], username:r[1], peranan:r[3]||'Admin' } };
+      const admin = { nama:r[0], username:r[1], peranan:r[3]||'Admin' };
+      return { success:true, role:'admin', token:createAdminSession_(admin), admin:admin };
     }
   }
   return { success:false, message:'Username atau kata laluan salah.' };
@@ -167,7 +168,9 @@ function fmtTarikh(v) {
 }
 
 // ============ ADMIN: SEMUA PELAJAR ============
-function getAllStudents(sheetFilter) {
+function getAllStudents(token, sheetFilter) {
+  requireAdmin_(token);
+  if (sheetFilter && !SHEET_TINGKATAN[sheetFilter]) return [];
   const ss   = SpreadsheetApp.openById(SS_ID);
   const keys = sheetFilter ? [sheetFilter] : SHEET_NAMES;
   const list = [];
@@ -185,9 +188,18 @@ function getAllStudents(sheetFilter) {
 }
 
 // ============ ADMIN: REKOD BAYARAN ============
-function rekodBayaran(sheetName, rowIndex, jenis, tahunIdx, jumlah, catatan, namaAdmin) {
+function rekodBayaran(token, sheetName, rowIndex, jenis, tahunIdx, jumlah, catatan) {
+  const admin = requireAdmin_(token);
+  const namaAdmin = admin.nama;   // diambil dari sesi server, bukan dari pelayar
   jumlah = n(jumlah);
   if (jumlah<=0) return { success:false, message:'Jumlah bayaran tidak sah.' };
+  if (!SHEET_TINGKATAN[sheetName]) return { success:false, message:'Tingkatan tidak sah.' };
+  rowIndex = parseInt(rowIndex, 10);
+  if (!(rowIndex >= ROW_START)) return { success:false, message:'Rekod tidak sah.' };
+  tahunIdx = parseInt(tahunIdx, 10);
+  if (jenis !== 'CARUMAN_2026' && !(tahunIdx >= 0 && tahunIdx <= 4)) {
+    return { success:false, message:'Tempoh tahun tidak sah.' };
+  }
 
   const sheet = SpreadsheetApp.openById(SS_ID).getSheetByName(SHEET_TINGKATAN[sheetName]);
   if (!sheet) return { success:false, message:'Tab tidak dijumpai.' };
@@ -303,29 +315,19 @@ function getMaraB64() {
   } catch(e) { return ''; }
 }
 
-function buildPDF(student, logoMrsm, logoJata, logoMara) {
-  const md = student.maklumatDiri;
-  const y  = student.yuran;
-  const tarikh = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd MMM yyyy');
-  const fmt = v => Number(v||0).toFixed(2);
+// Escape HTML untuk data dari sheet sebelum dimasukkan ke dalam surat
+function h_(v) {
+  return String(v == null ? '' : v)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
 
-  const getTahun = lab => { const m=(lab||'').match(/\d{4}/); return m?m[0]:lab||''; };
-  const labCR = student.labelTahunCaruman.map(getTahun);
-  const labYR = student.labelTahunYuran.map(getTahun);
-
-  const thTahun   = labCR.map(l=>`<th>${l}</th>`).join('');
-  const tdCaruman = y.tgrCaruman.map(v=>`<td>${fmt(v)}</td>`).join('');
-  const tdYuran   = y.tgrYuran.map(v=>`<td>${fmt(v)}</td>`).join('');
-
-  const imgJata = logoJata ? `<img src="${logoJata}" style="height:65px;width:auto">` : '';
-  const imgMrsm = logoMrsm ? `<img src="${logoMrsm}" style="height:38px;width:auto;margin-left:5px">` : '';
-  const imgMara = logoMara ? `<img src="${logoMara}" style="height:38px;width:auto;margin-left:5px">` : '';
-
-  return `<!DOCTYPE html><html><head><meta charset="utf-8">
-<style>
-  /* Paksa satu helaian A4 sahaja */
+// CSS surat. Surat berbilang halaman: setiap .surat dipisahkan dengan page-break.
+function buildPDFCss_() {
+  return `
   @page { size:A4 portrait; margin:1.2cm 1.8cm 1.2cm 1.8cm; }
   html, body { margin:0; padding:0; font-family:Arial,sans-serif; font-size:9.5pt; color:#000; }
+  .surat { page-break-after:always; }
+  .surat.akhir { page-break-after:auto; }
 
   /* KOP SURAT */
   table.kop { width:100%; border-collapse:collapse; border-bottom:2.5px solid #000; padding-bottom:6px; margin-bottom:4px; }
@@ -345,8 +347,7 @@ function buildPDF(student, logoMrsm, logoJata, logoMara) {
 
   /* BADAN */
   .tuan   { font-size:9.5pt; margin:0 0 4px; }
-  .tajuk  { font-weight:bold; text-decoration:underline; font-size:10pt;
-            display:block; margin:6px 0 6px; }
+  .tajuk  { font-weight:bold; text-decoration:underline; font-size:10pt; display:block; margin:6px 0 6px; }
   table.info { border:none; border-collapse:collapse; margin-bottom:6px; }
   table.info td { padding:1.5px 0; font-size:9.5pt; vertical-align:top; }
   table.info td:nth-child(1) { width:140px; }
@@ -355,8 +356,7 @@ function buildPDF(student, logoMrsm, logoJata, logoMara) {
 
   /* JADUAL TUNGGAKAN */
   table.jadual { width:100%; border-collapse:collapse; margin:6px 0 8px; font-size:9pt; }
-  table.jadual th { border:1px solid #000; padding:4px 6px; text-align:center;
-                    background:#d9d9d9; font-weight:bold; font-size:8.5pt; }
+  table.jadual th { border:1px solid #000; padding:4px 6px; text-align:center; background:#d9d9d9; font-weight:bold; font-size:8.5pt; }
   table.jadual td { border:1px solid #000; padding:4px 6px; text-align:center; font-size:9pt; }
   table.jadual td:first-child { text-align:left; }
   td.jumlah { font-weight:bold; }
@@ -367,28 +367,32 @@ function buildPDF(student, logoMrsm, logoJata, logoMara) {
   .ruang-ttd { height:38px; }
   .nama-pengetua { font-weight:bold; }
 
-  /* FOOTER — kecil, berbeza, lekat bawah */
+  /* FOOTER — di hujung setiap surat (bukan fixed, supaya muncul pada setiap halaman) */
   .footer {
-    position:fixed; bottom:0; left:0; right:0;
-    border-top:1px solid #bbb;
-    padding-top:4px;
-    text-align:center;
-    font-size:7pt;
-    color:#555;
-    font-style:italic;
-    line-height:1.6;
-  }
-</style>
-</head><body>
+    margin-top:14px; border-top:1px solid #bbb; padding-top:4px;
+    text-align:center; font-size:7pt; color:#555; font-style:italic; line-height:1.6;
+  }`;
+}
 
-<!-- FOOTER LEKAT BAWAH -->
-<div class="footer">
-  NOTIS INI ADALAH CETAKAN KOMPUTER DAN TIDAK MEMERLUKAN TANDATANGAN<br>
-  SILA ABAIKAN NOTIS INI JIKA TELAH MEMBUAT PEMBAYARAN<br>
-  NOTIS INI TIDAK TERMASUK TUNGGAKAN BAYARAN YURAN KOPERASI DAN MUAFAKAT (SEKIRANYA ADA)
-</div>
+// Satu surat (satu pelajar). akhir=true untuk surat terakhir (tiada page-break selepasnya).
+function buildLetterBody_(student, imgs, tarikh, akhir) {
+  const md = student.maklumatDiri;
+  const y  = student.yuran;
+  const fmt = v => Number(v||0).toFixed(2);
 
-<!-- KOP SURAT -->
+  const getTahun = lab => { const m=String(lab||'').match(/\d{4}/); return m?m[0]:String(lab||''); };
+  const labCR = student.labelTahunCaruman.map(getTahun);
+
+  const thTahun   = labCR.map(l=>`<th>${h_(l)}</th>`).join('');
+  const tdCaruman = y.tgrCaruman.map(v=>`<td>${fmt(v)}</td>`).join('');
+  const tdYuran   = y.tgrYuran.map(v=>`<td>${fmt(v)}</td>`).join('');
+
+  const imgJata = imgs.jata ? `<img src="${imgs.jata}" style="height:65px;width:auto">` : '';
+  const imgMrsm = imgs.mrsm ? `<img src="${imgs.mrsm}" style="height:38px;width:auto;margin-left:5px">` : '';
+  const imgMara = imgs.mara ? `<img src="${imgs.mara}" style="height:38px;width:auto;margin-left:5px">` : '';
+
+  return `<div class="surat${akhir ? ' akhir' : ''}">
+
 <table class="kop">
   <tr>
     <td class="kop-jata">${imgJata}</td>
@@ -408,7 +412,6 @@ function buildPDF(student, logoMrsm, logoJata, logoMara) {
   </tr>
 </table>
 
-<!-- RUJ & TARIKH -->
 <div class="ruj">
   Ruj. No &nbsp;: MRSMSAS.700-4/3/10 ( )<br>
   Tarikh &nbsp;&nbsp;&nbsp;: ${tarikh}
@@ -419,9 +422,9 @@ function buildPDF(student, logoMrsm, logoJata, logoMara) {
 <span class="tajuk">NOTIS TUNGGAKAN BAYARAN YURAN PELAJAR</span>
 
 <table class="info">
-  <tr><td>NAMA PELAJAR</td><td>:</td><td><b>${md.nama||'-'}</b></td></tr>
-  <tr><td>HOMEROOM</td><td>:</td><td>${md.guru||'-'}</td></tr>
-  <tr><td>NO. AKAUN</td><td>:</td><td>${md.noAkaun||'-'}</td></tr>
+  <tr><td>NAMA PELAJAR</td><td>:</td><td><b>${h_(md.nama)||'-'}</b></td></tr>
+  <tr><td>HOMEROOM</td><td>:</td><td>${h_(md.guru)||'-'}</td></tr>
+  <tr><td>NO. AKAUN</td><td>:</td><td>${h_(md.noAkaun)||'-'}</td></tr>
 </table>
 
 <p class="isi">Perkara di atas dengan segala hormatnya adalah dirujuk.</p>
@@ -470,5 +473,91 @@ function buildPDF(student, logoMrsm, logoJata, logoMara) {
   Sultan Azlan Shah
 </div>
 
-</body></html>`;
+<div class="footer">
+  NOTIS INI ADALAH CETAKAN KOMPUTER DAN TIDAK MEMERLUKAN TANDATANGAN<br>
+  SILA ABAIKAN NOTIS INI JIKA TELAH MEMBUAT PEMBAYARAN<br>
+  NOTIS INI TIDAK TERMASUK TUNGGAKAN BAYARAN YURAN KOPERASI DAN MUAFAKAT (SEKIRANYA ADA)
+</div>
+
+</div>`;
+}
+
+function wrapLetters_(bodyHtml) {
+  return '<!DOCTYPE html><html><head><meta charset="utf-8"><style>' + buildPDFCss_() + '</style></head><body>' + bodyHtml + '</body></html>';
+}
+
+// Surat tunggal (digunakan oleh ibu bapa dan butang "PDF" per pelajar)
+function buildPDF(student, logoMrsm, logoJata, logoMara) {
+  const tarikh = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd MMM yyyy');
+  const imgs = { mrsm:logoMrsm, jata:logoJata, mara:logoMara };
+  return wrapLetters_(buildLetterBody_(student, imgs, tarikh, true));
+}
+
+// ============ ADMIN: CETAK SURAT BERKELOMPOK ============
+// Satu PDF, satu helaian setiap pelajar. Had setiap panggilan supaya tidak melebihi had masa/saiz.
+const BULK_MAX = 40;
+
+function generateBulkNoticePDF(token, items, label) {
+  try {
+    requireAdmin_(token);
+    if (!items || !items.length) return { success:false, message:'Tiada pelajar dipilih.' };
+    if (items.length > BULK_MAX) return { success:false, message:'Maksimum '+BULK_MAX+' pelajar bagi satu fail PDF.' };
+
+    const ss = SpreadsheetApp.openById(SS_ID);
+    const cache = {};           // data setiap tab dibaca sekali sahaja
+    const students = [];
+    const skipped  = [];
+
+    items.forEach(it => {
+      const key = String(it.sheetName||'');
+      if (!SHEET_TINGKATAN[key]) { skipped.push(it.noMaktab||'?'); return; }
+      if (!cache[key]) {
+        const sh = ss.getSheetByName(SHEET_TINGKATAN[key]);
+        if (!sh) { cache[key] = null; }
+        else {
+          const all = sh.getDataRange().getValues();
+          cache[key] = { values: all, headers: all[0] };
+        }
+      }
+      const c = cache[key];
+      const ri = parseInt(it.rowIndex, 10);
+      if (!c || !(ri >= ROW_START) || ri > c.values.length) { skipped.push(it.noMaktab||'?'); return; }
+      const row = c.values[ri-1];
+      // Pastikan baris masih milik pelajar yang sama (data mungkin telah disusun semula)
+      if (!row[COL.NAMA-1] || String(row[COL.NO_MAKTAB-1]).trim() !== String(it.noMaktab||'').trim()) {
+        skipped.push(it.noMaktab||'?'); return;
+      }
+      students.push(mapRow(row.slice(0, LAST_COL), ri, key, c.headers.slice(0, LAST_COL)));
+    });
+
+    if (!students.length) return { success:false, message:'Tiada rekod sah untuk dicetak. Sila muat semula senarai.' };
+
+    const imgs   = { mrsm:getLogoB64(), jata:getJataB64(), mara:getMaraB64() };
+    const tarikh = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd MMM yyyy');
+    const body   = students.map((s, i) => buildLetterBody_(s, imgs, tarikh, i === students.length-1)).join('');
+
+    const pdfBlob = Utilities.newBlob(wrapLetters_(body), 'text/html').getAs('application/pdf');
+    const safe    = String(label||'Notis').replace(/[^A-Za-z0-9_-]/g,'_').slice(0,60);
+    const filename = 'Notis_Tunggakan_'+safe+'.pdf';
+    pdfBlob.setName(filename);
+    return { success:true, filename, count:students.length, skipped, base64: Utilities.base64Encode(pdfBlob.getBytes()) };
+
+  } catch(err) {
+    return { success:false, message:'Ralat PDF: '+err.message };
+  }
+}
+
+// ============ SESI ADMIN (semakan di server) ============
+const SESSION_TTL_SEC = 6 * 60 * 60;   // 6 jam (had maksimum CacheService)
+
+function createAdminSession_(admin) {
+  const token = Utilities.getUuid() + Utilities.getUuid().replace(/-/g,'');
+  CacheService.getScriptCache().put('adm_'+token, JSON.stringify(admin), SESSION_TTL_SEC);
+  return token;
+}
+
+function requireAdmin_(token) {
+  const raw = token ? CacheService.getScriptCache().get('adm_'+String(token)) : null;
+  if (!raw) throw new Error('Sesi tamat atau tidak sah. Sila log masuk semula.');
+  return JSON.parse(raw);
 }

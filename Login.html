@@ -97,21 +97,85 @@
     <button class="btn btn-outline" style="color:white;border-color:rgba(255,255,255,0.6)" onclick="logout()">Log Keluar</button>
   </div>
   <div class="container">
+
+    <!-- PENAPIS -->
     <div class="card">
-      <div class="search-bar">
-        <select id="tingkatanFilter" onchange="loadAllStudents()">
-          <option value="">Semua Tingkatan</option>
-          <option value="F1">Tingkatan 1</option>
-          <option value="F2">Tingkatan 2</option>
-          <option value="F3">Tingkatan 3</option>
-          <option value="F4">Tingkatan 4</option>
-          <option value="F5">Tingkatan 5</option>
-        </select>
-        <input type="text" id="searchInput" placeholder="Cari nama / no. maktab / kelas..." oninput="renderTable()">
-        <button class="btn btn-gold" onclick="loadAllStudents()">↺ Muat Semula</button>
+      <h2>Penapis</h2>
+      <div class="filter-grid">
+        <div>
+          <div class="field-label">Tingkatan</div>
+          <select id="tingkatanFilter" onchange="loadAllStudents()">
+            <option value="">Semua Tingkatan</option>
+            <option value="F1">Tingkatan 1</option>
+            <option value="F2">Tingkatan 2</option>
+            <option value="F3">Tingkatan 3</option>
+            <option value="F4">Tingkatan 4</option>
+            <option value="F5">Tingkatan 5</option>
+          </select>
+        </div>
+        <div>
+          <div class="field-label">Kelas</div>
+          <select id="kelasFilter" onchange="renderTable()"><option value="">Semua Kelas</option></select>
+        </div>
+        <div>
+          <div class="field-label">Guru Homeroom</div>
+          <select id="guruFilter" onchange="renderTable()"><option value="">Semua Guru</option></select>
+        </div>
+        <div>
+          <div class="field-label">Status Tunggakan</div>
+          <select id="statusFilter" onchange="renderTable()">
+            <option value="">Semua</option>
+            <option value="ada" selected>Ada tunggakan sahaja</option>
+            <option value="tiada">Tiada tunggakan</option>
+          </select>
+        </div>
+        <div>
+          <div class="field-label">Jenis Tunggakan</div>
+          <select id="jenisFilter" onchange="renderTable()">
+            <option value="">Mana-mana</option>
+            <option value="caruman">Wang Caruman sahaja</option>
+            <option value="yuran">Pendaftaran sahaja</option>
+            <option value="kedua">Kedua-duanya</option>
+          </select>
+        </div>
+        <div>
+          <div class="field-label">Jumlah Tunggakan Minimum (RM)</div>
+          <input type="number" id="minFilter" placeholder="0" min="0" step="0.01" oninput="renderTable()">
+        </div>
+        <div>
+          <div class="field-label">Susunan</div>
+          <select id="sortFilter" onchange="renderTable()">
+            <option value="kelas">Kelas, kemudian nama</option>
+            <option value="nama">Nama (A-Z)</option>
+            <option value="tertinggi">Tunggakan tertinggi dahulu</option>
+          </select>
+        </div>
+        <div>
+          <div class="field-label">Carian</div>
+          <input type="text" id="searchInput" placeholder="Nama / no. maktab / no. KP..." oninput="renderTable()">
+        </div>
+      </div>
+      <div class="filter-actions">
+        <button class="btn btn-outline btn-sm" style="color:var(--navy)" onclick="resetFilters()">Set Semula Penapis</button>
+        <button class="btn btn-gold btn-sm" onclick="loadAllStudents()">↺ Muat Semula Data</button>
+      </div>
+    </div>
+
+    <!-- SENARAI PELAJAR + CETAK -->
+    <div class="card">
+      <div id="bulkProgress" class="progress"></div>
+      <div class="toolbar">
+        <div class="info" id="countInfo"></div>
+        <div class="actions">
+          <button class="btn btn-outline btn-sm" style="color:var(--navy)" onclick="selectVisible(true)">Pilih Semua Dipaparkan</button>
+          <button class="btn btn-outline btn-sm" style="color:var(--navy)" onclick="selectVisibleOwing()">Pilih Yang Ada Tunggakan</button>
+          <button class="btn btn-outline btn-sm" style="color:var(--navy)" onclick="clearSelection()">Kosongkan Pilihan</button>
+          <button class="btn btn-primary btn-sm" id="btnBulk" onclick="printSelected()">🖨 Cetak Surat Terpilih (0)</button>
+        </div>
       </div>
       <div id="tableWrap"><div class="loader">Memuatkan data...</div></div>
     </div>
+
   </div>
 </div>
 
@@ -144,10 +208,16 @@
 
 <script>
   // ---- STATE ----
-  let cAdmin = null, allStudents = [], cSheetName = null, cRowIndex = null;
+  let cAdmin = null, cToken = null, allStudents = [], cSheetName = null, cRowIndex = null;
   let modalSheetName = null, modalRowIndex = null, modalStudent = null;
+  const selected = new Set();      // kunci "F4|12" bagi pelajar yang dipilih untuk cetak
+  const BULK_CHUNK = 40;           // mesti sama atau kurang daripada BULK_MAX di Code.gs
 
   // ---- UTILS ----
+  const esc = v => String(v==null?'':v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const gs = (fn, ...args) => new Promise((ok, fail) => google.script.run.withSuccessHandler(ok).withFailureHandler(fail)[fn](...args));
+  const keyOf = s => s.sheetName + '|' + s.rowIndex;
+  const tgk = s => (s.yuran.jmlTgrCaruman||0) + (s.yuran.jmlTgrYuran||0);   // jumlah tunggakan yang tertera dalam surat
   const RM = v => 'RM ' + Number(v||0).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2});
   const $ = id => document.getElementById(id);
   const show = id => $(id).classList.remove('hidden');
@@ -195,7 +265,7 @@
     if (!u||!p) { showMsg('loginMsg','Sila lengkapkan username & kata laluan.','error'); return; }
     google.script.run
       .withSuccessHandler(res => {
-        if (res.success) { cAdmin=res.admin; $('adminNamaLabel').textContent='MRSM Sultan Azlan Shah — '+res.admin.nama; show('adminDashboard'); hide('loginScreen'); loadAllStudents(); }
+        if (res.success) { cAdmin=res.admin; cToken=res.token; $('adminNamaLabel').textContent='MRSM Sultan Azlan Shah — '+res.admin.nama; show('adminDashboard'); hide('loginScreen'); loadAllStudents(); }
         else showMsg('loginMsg', res.message, 'error');
       })
       .withFailureHandler(err => showMsg('loginMsg','Ralat: '+err.message,'error'))
@@ -222,7 +292,7 @@
     const labCR = s.labelTahunCaruman.map(getTahun);
     const labYR = s.labelTahunYuran.map(getTahun);
 
-    const thTahun = labCR.map(l=>`<th>${l}</th>`).join('');
+    const thTahun = labCR.map(l=>`<th>${esc(l)}</th>`).join('');
     const tdCR = y.tgrCaruman.map(v=>`<td>${RM(v)}</td>`).join('');
     const tdYR = y.tgrYuran.map(v=>`<td>${RM(v)}</td>`).join('');
 
@@ -242,47 +312,174 @@
   }
 
   function fld(label, value) {
-    return `<div><div class="field-label">${label}</div><div class="field-value">${value||'-'}</div></div>`;
+    return `<div><div class="field-label">${esc(label)}</div><div class="field-value">${esc(value)||'-'}</div></div>`;
   }
 
   // ---- ADMIN: JADUAL PELAJAR ----
-  function loadAllStudents() {
-    $('tableWrap').innerHTML='<div class="loader">Memuatkan data...</div>';
-    const f=$('tingkatanFilter').value;
-    google.script.run
-      .withSuccessHandler(list => { allStudents=list; renderTable(); })
-      .withFailureHandler(err => { $('tableWrap').innerHTML='<div class="loader">Ralat: '+err.message+'</div>'; })
-      .getAllStudents(f);
+  function onSessionError(err) {
+    const m = (err && err.message) || String(err);
+    if (m.indexOf('Sesi tamat') > -1) { alert('Sesi anda telah tamat. Sila log masuk semula.'); location.reload(); return true; }
+    return false;
   }
 
+  function loadAllStudents() {
+    $('tableWrap').innerHTML='<div class="loader">Memuatkan data...</div>';
+    selected.clear();
+    const f=$('tingkatanFilter').value;
+    gs('getAllStudents', cToken, f)
+      .then(list => { allStudents=list; fillDropdowns(); renderTable(); })
+      .catch(err => { if (onSessionError(err)) return; $('tableWrap').innerHTML='<div class="loader">Ralat: '+esc(err.message)+'</div>'; });
+  }
+
+  // Isi senarai Kelas & Guru dari data yang dimuatkan (kekalkan pilihan semasa jika masih sah)
+  function fillDropdowns() {
+    const fill = (id, allLabel, values) => {
+      const el = $(id), cur = el.value;
+      const uniq = Array.from(new Set(values.map(v => String(v||'').trim()).filter(Boolean))).sort((a,b)=>a.localeCompare(b,'ms'));
+      el.innerHTML = '<option value="">'+allLabel+'</option>' + uniq.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');
+      if (uniq.indexOf(cur) > -1) el.value = cur;
+    };
+    fill('kelasFilter', 'Semua Kelas', allStudents.map(s => s.maklumatDiri.kelas));
+    fill('guruFilter',  'Semua Guru',  allStudents.map(s => s.maklumatDiri.guru));
+  }
+
+  function resetFilters() {
+    $('kelasFilter').value=''; $('guruFilter').value=''; $('statusFilter').value='ada';
+    $('jenisFilter').value=''; $('minFilter').value=''; $('sortFilter').value='kelas'; $('searchInput').value='';
+    renderTable();
+  }
+
+  function getFiltered() {
+    const q      = ($('searchInput').value||'').trim().toUpperCase();
+    const kelas  = $('kelasFilter').value, guru = $('guruFilter').value;
+    const status = $('statusFilter').value, jenis = $('jenisFilter').value;
+    const min    = parseFloat($('minFilter').value) || 0;
+    const sort   = $('sortFilter').value;
+
+    const rows = allStudents.filter(s => {
+      const md=s.maklumatDiri, y=s.yuran, total=tgk(s);
+      if (q && ![md.nama, md.noMaktab, md.noKp].join(' ').toUpperCase().includes(q)) return false;
+      if (kelas && String(md.kelas||'').trim() !== kelas) return false;
+      if (guru  && String(md.guru||'').trim()  !== guru)  return false;
+      if (status==='ada'   && !(total > 0)) return false;
+      if (status==='tiada' && total > 0)    return false;
+      if (jenis==='caruman' && !(y.jmlTgrCaruman > 0)) return false;
+      if (jenis==='yuran'   && !(y.jmlTgrYuran   > 0)) return false;
+      if (jenis==='kedua'   && !(y.jmlTgrCaruman > 0 && y.jmlTgrYuran > 0)) return false;
+      if (min && total < min) return false;
+      return true;
+    });
+
+    const byNama = (a,b) => String(a.maklumatDiri.nama||'').localeCompare(String(b.maklumatDiri.nama||''),'ms');
+    const byKelas = (a,b) => String(a.tingkatan).localeCompare(String(b.tingkatan)) ||
+                             String(a.maklumatDiri.kelas||'').localeCompare(String(b.maklumatDiri.kelas||''),'ms') || byNama(a,b);
+    if (sort==='nama') rows.sort(byNama);
+    else if (sort==='tertinggi') rows.sort((a,b) => tgk(b)-tgk(a) || byNama(a,b));
+    else rows.sort(byKelas);
+    return rows;
+  }
+
+  let visibleRows = [];
+
   function renderTable() {
-    const q=($('searchInput').value||'').toUpperCase();
-    const rows=allStudents.filter(s=>!q||[s.maklumatDiri.nama,s.maklumatDiri.noMaktab,s.maklumatDiri.kelas].join(' ').toUpperCase().includes(q));
-    let html=`<table><tr>
-      <th>Nama</th><th>Tingkatan</th><th>No. Maktab</th><th>Kelas</th>
-      <th>Baki 2026</th><th>Tgk. Caruman</th><th>Tgk. Pendaftaran</th><th>Status</th><th></th></tr>`;
-    rows.forEach(s=>{
-      const y=s.yuran, st=getStatusBaki(y.baki);
-      html+=`<tr>
-        <td>${s.maklumatDiri.nama}</td><td>${s.tingkatan}</td>
-        <td>${s.maklumatDiri.noMaktab}</td><td>${s.maklumatDiri.kelas}</td>
-        <td><span class="cell-baki ${st.key}">${RM(y.baki)}</span></td>
-        <td>${RM(y.jmlTgrCaruman)}</td><td>${RM(y.jmlTgrYuran)}</td>
-        <td><span class="badge ${st.cls}">${st.text}</span></td>
+    visibleRows = getFiltered();
+    const allChecked = visibleRows.length > 0 && visibleRows.every(s => selected.has(keyOf(s)));
+    let html = `<div class="table-scroll"><table><tr>
+      <th style="width:34px"><input type="checkbox" class="chk" ${allChecked?'checked':''} onchange="selectVisible(this.checked)" title="Pilih semua dipaparkan"></th>
+      <th>Nama</th><th>Tingkatan</th><th>Kelas</th><th>No. Maktab</th>
+      <th class="num">Tgk. Caruman</th><th class="num">Tgk. Pendaftaran</th><th class="num">Jumlah Tunggakan</th>
+      <th class="num">Baki 2026</th><th></th></tr>`;
+    visibleRows.forEach(s => {
+      const y=s.yuran, st=getStatusBaki(y.baki), k=keyOf(s), on=selected.has(k);
+      html += `<tr class="${on?'row-selected':''}">
+        <td><input type="checkbox" class="chk" data-k="${esc(k)}" ${on?'checked':''} onchange="toggleRow(this.dataset.k,this.checked)"></td>
+        <td>${esc(s.maklumatDiri.nama)}</td><td>${esc(s.tingkatan)}</td>
+        <td>${esc(s.maklumatDiri.kelas)}</td><td>${esc(s.maklumatDiri.noMaktab)}</td>
+        <td class="num">${RM(y.jmlTgrCaruman)}</td><td class="num">${RM(y.jmlTgrYuran)}</td>
+        <td class="num"><b>${RM(tgk(s))}</b></td>
+        <td class="num"><span class="cell-baki ${st.key}">${RM(y.baki)}</span></td>
         <td style="white-space:nowrap">
-          <button class="link-btn" onclick="openModal('${s.sheetName}',${s.rowIndex})">Rekod</button>
+          <button class="link-btn" data-k="${esc(k)}" onclick="openModalByKey(this.dataset.k)">Rekod</button>
           &nbsp;|&nbsp;
-          <button class="link-btn" onclick="downloadStatement('${s.sheetName}',${s.rowIndex},this)">PDF</button>
+          <button class="link-btn" data-k="${esc(k)}" onclick="downloadStatementByKey(this.dataset.k,this)">PDF</button>
         </td></tr>`;
     });
-    html+='</table>';
-    $('tableWrap').innerHTML=html;
+    html += '</table></div>';
+    if (!visibleRows.length) html = '<div class="loader">Tiada pelajar sepadan dengan penapis.</div>';
+    $('tableWrap').innerHTML = html;
+    updateCounts();
+  }
+
+  function updateCounts() {
+    const owing = visibleRows.filter(s => tgk(s) > 0).length;
+    $('countInfo').innerHTML = 'Dipaparkan: <b>'+visibleRows.length+'</b> pelajar ('+owing+' ada tunggakan) &nbsp;|&nbsp; Dipilih: <b>'+selected.size+'</b>';
+    $('btnBulk').textContent = '🖨 Cetak Surat Terpilih ('+selected.size+')';
+    $('btnBulk').disabled = selected.size === 0;
+  }
+
+  // ---- PILIHAN ----
+  function toggleRow(k, on) { if (on) selected.add(k); else selected.delete(k); renderTable(); }
+  function selectVisible(on) { visibleRows.forEach(s => on ? selected.add(keyOf(s)) : selected.delete(keyOf(s))); renderTable(); }
+  function selectVisibleOwing() { visibleRows.forEach(s => { if (tgk(s) > 0) selected.add(keyOf(s)); }); renderTable(); }
+  function clearSelection() { selected.clear(); renderTable(); }
+  function findByKey(k) { return allStudents.find(s => keyOf(s) === k); }
+  function openModalByKey(k) { const s = findByKey(k); if (s) openModal(s.sheetName, s.rowIndex); }
+  function downloadStatementByKey(k, btn) { const s = findByKey(k); if (s) downloadStatement(s.sheetName, s.rowIndex, btn); }
+
+  // ---- CETAK SURAT BERKELOMPOK ----
+  function saveBase64Pdf(b64, filename) {
+    const bytes=atob(b64), arr=new Uint8Array(bytes.length);
+    for (let i=0;i<bytes.length;i++) arr[i]=bytes.charCodeAt(i);
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(new Blob([arr],{type:'application/pdf'}));
+    link.download=filename; document.body.appendChild(link); link.click(); document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(link.href), 4000);
+  }
+
+  async function printSelected() {
+    const chosen = allStudents.filter(s => selected.has(keyOf(s)));
+    if (!chosen.length) { alert('Sila pilih sekurang-kurangnya seorang pelajar.'); return; }
+    const noOwe = chosen.filter(s => tgk(s) <= 0).length;
+    let msg = 'Jana '+chosen.length+' surat notis tunggakan (satu helaian setiap pelajar)?';
+    if (noOwe) msg += '\n\nAmaran: '+noOwe+' pelajar yang dipilih TIADA tunggakan.';
+    const parts = Math.ceil(chosen.length / BULK_CHUNK);
+    if (parts > 1) msg += '\n\nSurat akan dibahagi kepada '+parts+' fail PDF (maksimum '+BULK_CHUNK+' helaian setiap fail).';
+    if (!confirm(msg)) return;
+
+    // Susun mengikut tingkatan, kelas, nama supaya mudah diagihkan kepada guru homeroom
+    chosen.sort((a,b) => String(a.tingkatan).localeCompare(String(b.tingkatan)) ||
+      String(a.maklumatDiri.kelas||'').localeCompare(String(b.maklumatDiri.kelas||''),'ms') ||
+      String(a.maklumatDiri.nama||'').localeCompare(String(b.maklumatDiri.nama||''),'ms'));
+
+    const label0 = ($('tingkatanFilter').value || 'Semua') + ($('kelasFilter').value ? '_'+$('kelasFilter').value : '');
+    const btn = $('btnBulk'), prog = $('bulkProgress');
+    btn.disabled = true; prog.classList.add('show');
+    let done = 0, skippedAll = [];
+    try {
+      for (let p = 0; p < parts; p++) {
+        const slice = chosen.slice(p*BULK_CHUNK, (p+1)*BULK_CHUNK);
+        prog.textContent = 'Menjana fail '+(p+1)+' daripada '+parts+' ('+slice.length+' surat)... Sila jangan tutup halaman.';
+        const items = slice.map(s => ({ sheetName:s.sheetName, rowIndex:s.rowIndex, noMaktab:s.maklumatDiri.noMaktab }));
+        const label = label0 + (parts > 1 ? '_bahagian'+(p+1) : '');
+        const res = await gs('generateBulkNoticePDF', cToken, items, label);
+        if (!res.success) { alert(res.message); break; }
+        saveBase64Pdf(res.base64, res.filename);
+        done += res.count;
+        if (res.skipped && res.skipped.length) skippedAll = skippedAll.concat(res.skipped);
+      }
+      prog.textContent = 'Selesai: '+done+' surat dijana.' + (skippedAll.length ? ' Dilangkau (data berubah): '+skippedAll.join(', ')+'. Sila muat semula data.' : '');
+    } catch (err) {
+      if (!onSessionError(err)) { prog.textContent = ''; prog.classList.remove('show'); alert('Ralat: '+err.message); }
+    } finally {
+      updateCounts();
+    }
   }
 
   // ---- MODAL BAYARAN ----
   function openModal(sheetName, rowIndex) {
     modalSheetName=sheetName; modalRowIndex=rowIndex;
     modalStudent=allStudents.find(x=>x.sheetName===sheetName&&x.rowIndex===rowIndex);
+    if (!modalStudent) return;
     $('modalStudentName').textContent=modalStudent.maklumatDiri.nama+' ('+modalStudent.maklumatDiri.noMaktab+')';
     $('jumlahBayaran').value=''; $('catatanBayaran').value='';
     $('modalMsg').style.display='none';
@@ -298,7 +495,7 @@
     if (jenis==='CARUMAN_2026') { wrap.classList.add('hidden'); return; }
     wrap.classList.remove('hidden');
     const labs = jenis==='TGR_YURAN' ? (modalStudent||{}).labelTahunYuran : (modalStudent||{}).labelTahunCaruman;
-    $('tahunTunggakan').innerHTML=(labs||[]).map((l,i)=>`<option value="${i}">${l||'Tahun '+(i+1)}</option>`).join('');
+    $('tahunTunggakan').innerHTML=(labs||[]).map((l,i)=>`<option value="${i}">${esc(l)||'Tahun '+(i+1)}</option>`).join('');
   }
 
   function submitPayment() {
@@ -315,8 +512,8 @@
           renderTable(); closeModal();
         } else showMsg('modalMsg',res.message,'error');
       })
-      .withFailureHandler(err=>showMsg('modalMsg','Ralat: '+err.message,'error'))
-      .rekodBayaran(modalSheetName, modalRowIndex, jenis, tahunIdx, jumlah, catatan, cAdmin?cAdmin.nama:'Admin');
+      .withFailureHandler(err=>{ if (!onSessionError(err)) showMsg('modalMsg','Ralat: '+err.message,'error'); })
+      .rekodBayaran(cToken, modalSheetName, modalRowIndex, jenis, tahunIdx, jumlah, catatan);
   }
 
   // ---- JANA PDF ----
