@@ -2,12 +2,12 @@
  * Pelajar.gs — Tambah / edit / import pelajar, tetapan (Admin sahaja)
  ************************************************************/
 
-const TEMPLATE_HEAD = ['NAMA','NO. KP','NO. MAKTAB','NO. AKAUN','BANTUAN PENDIDIKAN','KATEGORI','TARIKH DAFTAR','TINGKATAN','KELAS','GURU HOMEROOM','KADAR CARUMAN SEBULAN','YURAN PENDAFTARAN'];
+const TEMPLATE_HEAD = ['NAMA','NO. KP','NO. MAKTAB','NO. AKAUN','BANTUAN PENDIDIKAN','KATEGORI','TARIKH DAFTAR','TINGKATAN','KELAS','GURU HOMEROOM','KADAR CARUMAN SEBULAN','YURAN PENDAFTARAN','ALAMAT TETAP','NO. TELEFON'];
 
 function getTemplateCsv(token) {
   requireRole_(token, [ROLE_ADMIN]);
   return TEMPLATE_HEAD.join(',') + '\n' +
-    'CONTOH NAMA BIN CONTOH,100101010101,AK270001,331700000000,TIADA,-,05/01/2027,1,1 BERLIAN,CIKGU CONTOH,80,0\n';
+    'CONTOH NAMA BIN CONTOH,100101010101,AK270001,331700000000,TIADA,-,05/01/2027,1,1 BERLIAN,CIKGU CONTOH,80,0,"NO 1 JALAN CONTOH, 33000 KUALA KANGSAR",0191234567\n';
 }
 
 // ---------- Tetapan ----------
@@ -15,7 +15,7 @@ function getTetapan(token) {
   requireRole_(token, [ROLE_ADMIN]);
   const kadar = {};
   ACTIVE_TABS.forEach(t => { const v = getSetting_('KADAR_' + t, ''); kadar[t] = v === '' ? '' : n(v); });
-  return { tahun:tahunSemasa_(), bulan:bulanCaruman_(), kadar };
+  return { tahun:tahunSemasa_(), bulan:bulanCaruman_(), mula:bulanMula_(), kadar };
 }
 
 function simpanTetapan(token, t) {
@@ -25,7 +25,10 @@ function simpanTetapan(token, t) {
   const bulan = n(t.bulan);
   if (!(bulan >= 1 && bulan <= 12)) return fail_('Bilangan bulan caruman mesti antara 1 dan 12.');
   const sebelum = getTetapan(token);
+  const mula = (t.mula === '' || t.mula == null) ? bulanMula_() : parseInt(t.mula, 10);
+  if (!(mula >= 1 && mula <= 12)) return fail_('Bulan mula caruman mesti antara 1 dan 12.');
   sh.getRange(2, 2).setValue(bulan);
+  setSetting_('BULAN_MULA', mula);
   ACTIVE_TABS.forEach((tab, i) => {
     const v = t.kadar && t.kadar[tab];
     if (v === '' || v == null) return;
@@ -49,7 +52,8 @@ function validateRow_(r, existing, seen) {
     noMaktab: normMaktab_(r.noMaktab), noAkaun: cleanStr_(r.noAkaun), bantuan: cleanStr_(r.bantuan) || 'TIADA',
     kategori: cleanStr_(r.kategori) || '-', tarikhDaftar: cleanStr_(r.tarikhDaftar),
     tingkatan: parseInt(r.tingkatan, 10) || 1, kelas: cleanStr_(r.kelas), guru: cleanStr_(r.guru).toUpperCase(),
-    kadar: (r.kadar === '' || r.kadar == null) ? '' : n(r.kadar), yuranDaftar: n(r.yuranDaftar)
+    kadar: (r.kadar === '' || r.kadar == null) ? '' : n(r.kadar), yuranDaftar: n(r.yuranDaftar),
+    alamat: cleanStr_(r.alamat), telefon: cleanStr_(r.telefon)
   };
   if (!d.nama) e.push('Nama kosong');
   if (!d.noMaktab) e.push('No. Maktab kosong');
@@ -127,6 +131,7 @@ function tulisPelajar_(d) {
   const s = slotSemasa_(tab);
   if (d.yuranDaftar > 0) sheet.getRange(r, TYR[s]).setValue(d.yuranDaftar);
   setRowFormulas_(sheet, r, tab, 0);
+  setTambahan_(d.noMaktab, d.alamat, d.telefon);
   return { tab, rowIndex:r };
 }
 
@@ -170,10 +175,19 @@ function kemasKiniPelajar(token, tab, noMaktab, perubahan) {
       if (col === COL.NO_KP || col === COL.NO_AKAUN) f.sheet.getRange(f.rowIndex, col).setNumberFormat('@');
       f.sheet.getRange(f.rowIndex, col).setValue(v);
     });
+    if (perubahan && (perubahan.alamat != null || perubahan.telefon != null)) {
+      const al = perubahan.alamat != null ? cleanStr_(perubahan.alamat) : null, te = perubahan.telefon != null ? cleanStr_(perubahan.telefon) : null;
+      const tm = tambahanMap_()[normMaktab_(noMaktab)] || { alamat:'', telefon:'' };
+      sebelum.alamat = tm.alamat; sebelum.telefon = tm.telefon; selepas.alamat = al != null ? al : tm.alamat; selepas.telefon = te != null ? te : tm.telefon;
+      setTambahan_(noMaktab, al, te);
+    }
     if (!Object.keys(selepas).length) return fail_('Tiada perubahan.');
     audit_(s.username, 'EDIT_PELAJAR', f.tab + ' ' + normMaktab_(noMaktab), sebelum, selepas);
     const again = cariPelajar_(noMaktab, f.tab);
-    return { success:true, message:'Maklumat dikemas kini.', student:mapRow(again.row, again.rowIndex, again.tab, again.headers) };
+    const stu = mapRow(again.row, again.rowIndex, again.tab, again.headers);
+    const tx = tambahanMap_()[normMaktab_(noMaktab)];
+    stu.maklumatDiri.alamat = tx ? tx.alamat : ''; stu.maklumatDiri.telefon = tx ? tx.telefon : '';
+    return { success:true, message:'Maklumat dikemas kini.', student:stu };
   } catch (err) {
     return fail_('Ralat: ' + err.message);
   } finally { lock.releaseLock(); }

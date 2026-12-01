@@ -27,7 +27,7 @@ async function step(n, fn) { try { await fn(); ok(n); } catch (e) { ko(n, e); } 
       catch (e) { return { ok: false, m: e.message }; }
     });
     await p.addInitScript(() => {
-      window.__dl = [];
+      window.__dl = []; window.__print = 0; window.print = () => { window.__print++; };
       const mk = (okF, failF) => new Proxy({}, { get: (_, fn) => {
         if (fn === 'withSuccessHandler') return f => mk(f, failF);
         if (fn === 'withFailureHandler') return f => mk(okF, f);
@@ -83,7 +83,7 @@ async function step(n, fn) { try { await fn(); ok(n); } catch (e) { ko(n, e); } 
   });
   await step('Rekod bayaran caruman semasa: baki & jumlah tunggakan dikemas kini serta-merta', async () => {
     await p.fill('#searchInput', 'M0502'); assert.strictEqual(await rows(p), 1);
-    await p.click('#tableWrap >> text=Rekod'); await p.fill('#jumlahBayaran', '100'); await p.fill('#catatanBayaran', 'resit 1'); await p.click('#btnPay');
+    await p.click('#tableWrap >> text=Rekod'); await p.fill('#jumlahBayaran', '100'); await p.fill('#noResit', 'R100'); await p.fill('#tarikhBayaran', '2026-11-20'); await p.click('#btnPay');
     await p.waitForFunction(() => !document.getElementById('paymentModal').classList.contains('show'));
     const t = await p.textContent('#tableWrap'); assert.ok(t.includes('RM 780.00') && t.includes('RM 900.00'), t);
   });
@@ -111,6 +111,27 @@ async function step(n, fn) { try { await fn(); ok(n); } catch (e) { ko(n, e); } 
     assert.ok((await p.textContent('#bulkProgress')).includes('5 surat dijana dalam 1 fail'));
     assert.strictEqual(((env.state.lastHtml.match(/class="surat/g)) || []).length, 5);
     assert.ok(await p.evaluate(() => window.__dl.some(n => /^Notis_Tunggakan_.*\.pdf$/.test(n))));
+  });
+  await step('Lejar memaparkan tarikh bayaran & no. resit', async () => {
+    await p.click('.navtab[data-v=lejar]'); await p.waitForSelector('#lejarWrap table');
+    const t = await p.textContent('#lejarWrap'); assert.ok(t.includes('20/11/2026') && t.includes('R100'), t);
+    await p.click('.navtab[data-v=senarai]');
+  });
+  await step('Cetak Kad Rekod: kad dijana untuk pelajar dipilih (tahun lalai kiri/kanan), print() dipanggil', async () => {
+    assert.strictEqual(await p.inputValue('#kadKiri'), '2025'); assert.strictEqual(await p.inputValue('#kadKanan'), '2026');
+    await p.click('text=Kosongkan Pilihan'); await p.fill('#searchInput', 'M0502'); await p.click('text=Pilih Semua Dipaparkan'); assert.ok((await p.textContent('#btnKad')).includes('(1)'), await p.textContent('#btnKad'));
+    await p.click('#btnKad'); await p.waitForFunction(() => window.__print === 1);
+    const kad = await p.$$eval('#printArea .kad', e => e.length); assert.strictEqual(kad, 1);
+    const t = await p.textContent('#printArea');
+    for (const x of ['REKOD BAYARAN YURAN PERSEKOLAHAN', 'BAKAR BIN ALI', '100000-00-0002', 'TAHUN : 2025', 'TAHUN : 2026', 'YURAN', 'DISEMBER', '20/11/2026', 'R100', 'WANG CARUMAN']) assert.ok(t.includes(x), 'tiada: ' + x);
+    assert.strictEqual(await p.$$eval('#printArea .kt', e => e.length), 2); assert.strictEqual(await p.$$eval('#printArea .kt tr', e => e.length), 30);
+    await p.emulateMedia({ media: 'print' });
+    assert.strictEqual(await p.$eval('#adminDashboard', e => getComputedStyle(e).display), 'none', 'panel disembunyi semasa cetak');
+    assert.strictEqual(await p.$eval('#printArea', e => getComputedStyle(e).display), 'block');
+    await p.screenshot({ path: path.join(out, 'kad-print.png'), clip: { x: 0, y: 0, width: 1123, height: 794 } });
+    await p.pdf({ path: path.join(out, 'kad.pdf'), preferCSSPageSize: true });
+    await p.emulateMedia({ media: 'screen' });
+    await p.fill('#searchInput', '');
   });
   await step('Tukar kata laluan sendiri berfungsi', async () => {
     await p.click('#adminDashboard .header-bar >> text=Kata Laluan'); await p.fill('#pw_lama', PW); await p.fill('#pw_baru', 'KataBaruKerani9'); await p.click('#pwModal >> text=Simpan');
@@ -161,7 +182,8 @@ async function step(n, fn) { try { await fn(); ok(n); } catch (e) { ko(n, e); } 
     await p.click('.navtab[data-v=naik]'); await p.click('text=1. Semak'); await p.waitForSelector('#naikPreview table');
     const t = await p.textContent('#naikPreview'); assert.ok(t.includes('F5 2026') && t.includes('AMARAN'));
     assert.ok(await p.$eval('#btnNaik', b => b.disabled)); await p.fill('#naikSahkan', 'NAIK 2026'); assert.ok(await p.$eval('#btnNaik', b => b.disabled));
-    await p.fill('#naikSahkan', 'NAIK 2027'); assert.ok(!(await p.$eval('#btnNaik', b => b.disabled)));
+    await p.fill('#naikSahkan', 'NAIK 2027'); assert.ok(await p.$eval('#btnNaik', b => b.disabled), 'kotak pengesahan cetak kad wajib');
+    await p.check('#naikKad'); assert.ok(!(await p.$eval('#btnNaik', b => b.disabled)));
   });
   await step('Naik tingkatan dijalankan: arkib F5 2026, F1 dikosongkan, "Pelajar Tamat" boleh ditapis', async () => {
     await p.click('#btnNaik'); await p.waitForSelector('#naikMsg.success:has-text("selesai")', { timeout: 15000 });

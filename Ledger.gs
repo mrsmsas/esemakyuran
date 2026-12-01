@@ -12,6 +12,9 @@ function ensureLejar_() {
   const ss = ss_();
   let sh = ss.getSheetByName(SHEET_LEJAR);
   if (!sh) { sh = ss.insertSheet(SHEET_LEJAR); sh.appendRow(LEJAR_HEAD); }
+  else if (String(sh.getRange(1, LJ.TARIKH_BAYAR).getValue()) === '') {          // naik taraf Lejar lama (tambah 2 lajur)
+    sh.getRange(1, LJ.TARIKH_BAYAR, 1, 2).setValues([[LEJAR_HEAD[LJ.TARIKH_BAYAR - 1], LEJAR_HEAD[LJ.NO_RESIT - 1]]]);
+  }
   return sh;
 }
 
@@ -21,10 +24,25 @@ function formulaBayaran_(r, asas) {
   return '=' + (asas ? (rnd2_(asas) + '+') : '') + sumifs;
 }
 
-function rekodBayaran(token, tab, noMaktab, jenis, slot, jumlah, catatan, sahkanLebih) {
+// 'yyyy-MM-dd' -> Date (tengah hari, elak masalah zon masa). Kosong = hari ini.
+function parseTarikh_(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || '').trim());
+  if (!m) return null;
+  const d = new Date(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10), 12, 0, 0);
+  return isNaN(d.getTime()) ? null : d;
+}
+
+function rekodBayaran(token, tab, noMaktab, jenis, slot, jumlah, catatan, sahkanLebih, tarikhBayaran, noResit) {
   const sess = requireRole_(token, [ROLE_ADMIN, ROLE_KERANI]);
   jumlah = rnd2_(jumlah);
   if (!(jumlah > 0)) return fail_('Jumlah bayaran tidak sah.');
+  let tBayar = new Date();
+  if (tarikhBayaran) {
+    tBayar = parseTarikh_(tarikhBayaran);
+    if (!tBayar) return fail_('Tarikh bayaran tidak sah.');
+    if (tBayar.getTime() > Date.now() + 36 * 3600000) return fail_('Tarikh bayaran tidak boleh pada masa hadapan.');
+  }
+  noResit = String(noResit == null ? '' : noResit).trim().slice(0, 40);
   if ([JENIS.SEMASA, JENIS.TGR_YURAN, JENIS.TGR_CARUMAN].indexOf(jenis) < 0) return fail_('Jenis bayaran tidak dikenali.');
 
   const lock = LockService.getScriptLock();
@@ -53,7 +71,7 @@ function rekodBayaran(token, tab, noMaktab, jenis, slot, jumlah, catatan, sahkan
 
     ensureLejar_().appendRow([
       Utilities.getUuid(), new Date(), f.row[COL.NAMA - 1], f.row[COL.NO_MAKTAB - 1], f.tab,
-      jenis, slotOut, jumlah, catatan || '', sess.username, 'AKTIF', '', '', '', tahunSemasa_()
+      jenis, slotOut, jumlah, catatan || '', sess.username, 'AKTIF', '', '', '', tahunSemasa_(), tBayar, noResit
     ]);
 
     const again = cariPelajar_(noMaktab, f.tab);
@@ -131,7 +149,9 @@ function getLejar(token, f) {
       id:r[LJ.ID - 1], tarikh:(d instanceof Date) ? Utilities.formatDate(d, Session.getScriptTimeZone(), 'dd/MM/yyyy HH:mm') : String(d),
       nama:r[LJ.NAMA - 1], noMaktab:r[LJ.NO_MAKTAB - 1], tab:r[LJ.TAB - 1], jenis:r[LJ.JENIS - 1], slot:r[LJ.SLOT - 1],
       jumlah:n(r[LJ.JUMLAH - 1]), catatan:r[LJ.CATATAN - 1], oleh:r[LJ.OLEH - 1], status:r[LJ.STATUS - 1],
-      sebabBatal:r[LJ.SEBAB_BATAL - 1], tahun:r[LJ.TAHUN - 1]
+      sebabBatal:r[LJ.SEBAB_BATAL - 1], tahun:r[LJ.TAHUN - 1],
+      tarikhBayaran:(r[LJ.TARIKH_BAYAR - 1] instanceof Date) ? Utilities.formatDate(r[LJ.TARIKH_BAYAR - 1], Session.getScriptTimeZone(), 'dd/MM/yyyy') : (r[LJ.TARIKH_BAYAR - 1] || ''),
+      noResit:r[LJ.NO_RESIT - 1] || ''
     });
   }
   return out;

@@ -28,9 +28,10 @@ function sediakanSistem_() {
 
   if (!ss.getSheetByName(SHEET_TETAPAN)) {
     const t = ss.insertSheet(SHEET_TETAPAN);
-    t.getRange(1, 1, 7, 2).setValues([
+    t.getRange(1, 1, 8, 2).setValues([
       ['TAHUN_SEMASA', tahunDariPengepala_()], ['BULAN_CARUMAN', 11],
-      ['KADAR_F1', ''], ['KADAR_F2', ''], ['KADAR_F3', ''], ['KADAR_F4', ''], ['KADAR_F5', '']
+      ['KADAR_F1', ''], ['KADAR_F2', ''], ['KADAR_F3', ''], ['KADAR_F4', ''], ['KADAR_F5', ''],
+      ['BULAN_MULA', 1]
     ]);
     lapor.tabBaharu.push(SHEET_TETAPAN);
   }

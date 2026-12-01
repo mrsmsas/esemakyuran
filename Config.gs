@@ -11,6 +11,8 @@ const SHEET_LEJAR   = "Lejar";          // lejar bayaran (sumber tunggal bayaran
 const SHEET_TETAPAN = "Tetapan";        // B1 = tahun semasa, B2 = bil. bulan caruman, A3:B7 = kadar F1..F5
 const SHEET_AUDIT   = "Audit";          // log perubahan data (pelajar, tetapan, pengguna, naik tingkatan)
 const SHEET_SEMAKAN = "Semakan";        // laporan semakan konsistensi data
+const SHEET_TAMBAHAN = "Tambahan";      // pilihan: No. Maktab | Alamat tetap | No. telefon (untuk kad rekod)
+const SHEET_REKOD_TAHUNAN = "Rekod Tahunan"; // gambar kewangan setiap pelajar pada hujung tahun (ditulis semasa naik tingkatan)
 
 const ACTIVE_TABS = ['F1', 'F2', 'F3', 'F4', 'F5'];
 const TAMAT_RE    = /^F5 (\d{4})$/;     // tab arkib: "F5 2026"
@@ -50,8 +52,8 @@ const LAST_COL  = 26;
 const ROW_START = 2;
 
 // ---- Lejar ----
-const LEJAR_HEAD = ['ID','Tarikh','Nama','No. Maktab','Tab','Jenis','Slot','Jumlah (RM)','Catatan','Oleh','Status','Tarikh Batal','Oleh Batal','Sebab Batal','Tahun'];
-const LJ = { ID:1, TARIKH:2, NAMA:3, NO_MAKTAB:4, TAB:5, JENIS:6, SLOT:7, JUMLAH:8, CATATAN:9, OLEH:10, STATUS:11, TARIKH_BATAL:12, OLEH_BATAL:13, SEBAB_BATAL:14, TAHUN:15 };
+const LEJAR_HEAD = ['ID','Tarikh','Nama','No. Maktab','Tab','Jenis','Slot','Jumlah (RM)','Catatan','Oleh','Status','Tarikh Batal','Oleh Batal','Sebab Batal','Tahun','Tarikh Bayaran','No. Resit'];
+const LJ = { ID:1, TARIKH:2, NAMA:3, NO_MAKTAB:4, TAB:5, JENIS:6, SLOT:7, JUMLAH:8, CATATAN:9, OLEH:10, STATUS:11, TARIKH_BATAL:12, OLEH_BATAL:13, SEBAB_BATAL:14, TAHUN:15, TARIKH_BAYAR:16, NO_RESIT:17 };
 const JENIS = { SEMASA:'CARUMAN_SEMASA', TGR_YURAN:'TGR_YURAN', TGR_CARUMAN:'TGR_CARUMAN' };
 const KERANI_BATAL_JAM = 24;   // Kerani boleh batal bayaran sendiri dalam tempoh ini
 

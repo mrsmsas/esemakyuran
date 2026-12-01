@@ -44,6 +44,13 @@ function getSetting_(key, def) {
   for (let i = 0; i < v.length; i++) if (String(v[i][0]).trim() === key) return (v[i][1] === '' ? def : v[i][1]);
   return def;
 }
+function setSetting_(key, value) {
+  const sh = ss_().getSheetByName(SHEET_TETAPAN);
+  const v = sh.getDataRange().getValues();
+  for (let i = 0; i < v.length; i++) if (String(v[i][0]).trim() === key) { sh.getRange(i + 1, 2).setValue(value); return; }
+  sh.appendRow([key, value]);
+}
+function bulanMula_() { const m = parseInt(getSetting_('BULAN_MULA', 1), 10); return (m >= 1 && m <= 12) ? m : 1; }
 function tahunSemasa_() { return parseInt(getSetting_('TAHUN_SEMASA', new Date().getFullYear()), 10); }
 function bulanCaruman_() { return n(getSetting_('BULAN_CARUMAN', 11)); }
 
@@ -116,6 +123,33 @@ function mapRow(row, rowIndex, tab, headers) {
   };
 }
 
+// ---------- Tambahan (alamat & telefon) — tab pilihan, tidak mengubah susun atur F1–F5 ----------
+function tambahanMap_() {
+  const sh = ss_().getSheetByName(SHEET_TAMBAHAN);
+  const map = {};
+  if (!sh) return map;
+  const v = sh.getDataRange().getValues();
+  for (let i = 1; i < v.length; i++) { const k = normMaktab_(v[i][0]); if (k) map[k] = { alamat:String(v[i][1] || ''), telefon:String(v[i][2] || '') }; }
+  return map;
+}
+function setTambahan_(noMaktab, alamat, telefon) {
+  const key = normMaktab_(noMaktab);
+  if (!key || (!alamat && !telefon)) return;
+  const ss = ss_();
+  let sh = ss.getSheetByName(SHEET_TAMBAHAN);
+  if (!sh) { sh = ss.insertSheet(SHEET_TAMBAHAN); sh.appendRow(['No. Maktab', 'Alamat tetap', 'No. telefon']); }
+  sh.getRange(1, 1, 1, 1).setNumberFormat('@');
+  const v = sh.getDataRange().getValues();
+  for (let i = 1; i < v.length; i++) {
+    if (normMaktab_(v[i][0]) === key) {
+      if (alamat != null) sh.getRange(i + 1, 2).setValue(alamat);
+      if (telefon != null) sh.getRange(i + 1, 3).setValue(telefon);
+      return;
+    }
+  }
+  sh.appendRow([key, alamat || '', telefon || '']);
+}
+
 // ---------- Audit ----------
 function audit_(oleh, tindakan, rujukan, sebelum, selepas) {
   const ss = ss_();
@@ -135,11 +169,15 @@ function getAllStudents(token, tabFilter) {
   else if (tabFilter === 'TAMAT') keys = tabs.filter(t => !isActiveTab_(t));
   else keys = tabs.indexOf(tabFilter) > -1 ? [tabFilter] : [];
   const list = [];
+  const tam = tambahanMap_();
   keys.forEach(tab => {
     const t = readTab_(tab);
     for (let i = 1; i < t.values.length; i++) {
       if (!t.values[i][COL.NAMA - 1]) continue;
-      list.push(mapRow(t.values[i].slice(0, LAST_COL), i + 1, tab, t.headers));
+      const st = mapRow(t.values[i].slice(0, LAST_COL), i + 1, tab, t.headers);
+      const x = tam[normMaktab_(st.maklumatDiri.noMaktab)];
+      st.maklumatDiri.alamat = x ? x.alamat : ''; st.maklumatDiri.telefon = x ? x.telefon : '';
+      list.push(st);
     }
   });
   return list;
@@ -148,4 +186,9 @@ function getAllStudents(token, tabFilter) {
 function getTabListAdmin(token) {
   requireRole_(token, [ROLE_ADMIN, ROLE_KERANI]);
   return getTabListPublic();
+}
+
+function getTahunSemasa(token) {
+  requireRole_(token, [ROLE_ADMIN, ROLE_KERANI]);
+  return { tahun:tahunSemasa_(), bulan:bulanCaruman_(), mula:bulanMula_() };
 }

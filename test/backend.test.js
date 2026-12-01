@@ -279,5 +279,89 @@ console.log('\n[PDF & akses ibu bapa]');
   });
 }
 
+console.log('\n[Kad rekod bayaran]');
+{
+  const env = build(); env.call('sediakanSistem');
+  const ad = login(env, 'admin1'), kr = login(env, 'kerani1');
+  const pay = (m, tab, jenis, slot, amt, tgl, resit) => { const r = env.call('rekodBayaran', kr, tab, m, jenis, slot, amt, '', true, tgl, resit); assert.ok(r.success, r.message); };
+  pay('M0502', 'F5', 'CARUMAN_SEMASA', '', 80, '2026-02-03', 'R1');
+  pay('M0502', 'F5', 'CARUMAN_SEMASA', '', 200, '2026-03-10', 'R2');
+  pay('M0401', 'F4', 'TGR_YURAN', 3, 20, '2026-05-05', 'R9');
+  const kad = (m, tab, a, b) => J(env.call('getKadRekod', ad, [{ tab, noMaktab: m }], a, b).kad[0]);
+
+  test('Tarikh bayaran & no. resit direkod dalam Lejar; tarikh masa hadapan / tidak sah ditolak', () => {
+    const l = env.call('getLejar', ad, { noMaktab: 'M0502' }).find(x => x.jumlah === 200);
+    assert.strictEqual(l.tarikhBayaran, '10/03/2026'); assert.strictEqual(l.noResit, 'R2');
+    assert.ok(!env.call('rekodBayaran', kr, 'F5', 'M0502', 'CARUMAN_SEMASA', '', 5, '', true, '2999-01-01', '').success);
+    assert.ok(!env.call('rekodBayaran', kr, 'F5', 'M0502', 'CARUMAN_SEMASA', '', 5, '', true, 'bukan-tarikh', '').success);
+  });
+  test('Maklumat kad: nama, KP berformat, no. maktab/akaun, homeroom, tanda "Wang Caruman"', () => {
+    const k = kad('M0502', 'F5', 2025, 2026);
+    assert.strictEqual(k.nama, 'BAKAR BIN ALI'); assert.strictEqual(k.noKp, '100000-00-0002'); assert.strictEqual(k.noMaktab, 'M0502');
+    assert.strictEqual(k.guru, 'CIKGU F5'); assert.strictEqual(k.tanda['WANG CARUMAN'], true);
+  });
+  test('Bayaran diperuntukkan ikut bulan (tertua dahulu): 80 + 200 = Jan–Mac penuh, April separuh', () => {
+    const t = kad('M0502', 'F5', 2025, 2026).jadual[1], r = t.rows;
+    assert.strictEqual(t.tahun, 2026); assert.strictEqual(t.kadar, 80);
+    assert.deepStrictEqual([r[0].jumlah, r[0].tarikh, r[0].resit, r[0].tunggakan], [80, '03/02/2026', 'R1', 0]);
+    assert.deepStrictEqual([r[1].jumlah, r[1].tarikh, r[1].resit, r[1].tunggakan], [80, '10/03/2026', 'R2', 0]);
+    assert.deepStrictEqual([r[3].jumlah, r[3].tunggakan], [40, 40]);
+    assert.deepStrictEqual([r[4].jumlah, r[4].tunggakan], ['', 80]);
+    assert.strictEqual(r[10].tunggakan, 80); assert.strictEqual(r[11].luar, true, 'Disember di luar 11 bulan');
+    assert.strictEqual(r.reduce((s, x) => s + (x.tunggakan || 0), 0), 600, 'jumlah tunggakan jadual = 880 - 280');
+    assert.strictEqual(t.tunggakanTahun, 600);
+  });
+  test('Bayaran sebelum sistem (baki awal) diperuntukkan dahulu tanpa tarikh/resit; lebihan dikesan', () => {
+    const r = kad('M0501', 'F5', 0, 2026).jadual[1];
+    assert.strictEqual(r.asasLama, 660); assert.deepStrictEqual([r.rows[0].jumlah, r.rows[0].tarikh, r.rows[0].resit, r.rows[0].tunggakan], [60, '', '', 0]);
+    assert.ok(r.rows.slice(0, 11).every(x => x.tunggakan === 0)); assert.strictEqual(r.lebihan, 0);
+    assert.ok(env.call('rekodBayaran', kr, 'F5', 'M0501', 'CARUMAN_SEMASA', '', 100, '', true, '2026-06-01', 'R5').success);
+    assert.strictEqual(kad('M0501', 'F5', 0, 2026).jadual[1].lebihan, 100);
+  });
+  test('Yuran pendaftaran: jumlah dibayar, tarikh, resit & baki', () => {
+    const y = kad('M0401', 'F4', 0, 2026).jadual[1].yuran;
+    assert.deepStrictEqual([y.jumlah, y.tarikh, y.resit, y.tunggakan], [20, '05/05/2026', 'R9', 40]);
+  });
+  test('Tahun tanpa data bulanan: jadual kosong untuk tulis tangan; tahun 0 = jadual kosong sepenuhnya', () => {
+    const k = kad('M0502', 'F5', 2024, 0);
+    assert.strictEqual(k.jadual[0].tahun, 2024); assert.ok(k.jadual[0].rows.every(r => r.jumlah === '' && r.tunggakan === ''));
+    assert.strictEqual(k.jadual[1].tahun, ''); assert.strictEqual(k.jadual[1].tiadaData, true); assert.strictEqual(k.jadual[1].rows.length, 12);
+    assert.strictEqual(k.jadual[0].tunggakanTahun, 120, 'tunggakan 2024 ditunjukkan sebagai jumlah');
+  });
+  test('Kerani boleh cetak; ibu bapa tidak; had 40; pelajar tidak sah dilangkau', () => {
+    assert.ok(env.call('getKadRekod', kr, [{ tab: 'F5', noMaktab: 'M0501' }, { tab: 'F5', noMaktab: 'TIADA' }], 2026, 0).skipped.length === 1);
+    const p = env.call('loginParent', 'F5', 'M0502');
+    assert.throws(() => env.call('getKadRekod', p.token, [{ tab: 'F5', noMaktab: 'M0502' }], 2026, 0), /Sesi tamat/);
+    assert.ok(!env.call('getKadRekod', kr, new Array(41).fill({ tab: 'F5', noMaktab: 'M0501' }), 2026, 0).success);
+  });
+  test('Alamat & telefon (tab Tambahan pilihan): disimpan bersama pelajar dan keluar pada kad', () => {
+    const r = env.call('importPelajar', ad, [{ nama: 'Siti Baru', noKp: '200101010102', noMaktab: 'AK270002', tingkatan: 1, kadar: 80, alamat: 'NO 1 JALAN A, KUALA KANGSAR', telefon: '0191234567', kelas: '1 A', guru: 'x' }]);
+    assert.ok(r.success, r.message);
+    const k = kad('AK270002', 'F1', 2026, 0); assert.strictEqual(k.alamat, 'NO 1 JALAN A, KUALA KANGSAR'); assert.strictEqual(k.telefon, '0191234567');
+    assert.ok(env.call('kemasKiniPelajar', ad, 'F1', 'AK270002', { telefon: '0107654321' }).success);
+    assert.strictEqual(kad('AK270002', 'F1', 2026, 0).telefon, '0107654321');
+    assert.strictEqual(J(env.call('getAllStudents', ad, 'F1')).find(s => s.maklumatDiri.noMaktab === 'AK270002').maklumatDiri.alamat, 'NO 1 JALAN A, KUALA KANGSAR');
+    assert.ok(env.call('getTemplateCsv', ad).includes('ALAMAT TETAP'));
+  });
+  test('KAD TAHUN 2026 SAMA sebelum & selepas naik tingkatan (gambar tahunan + lejar)', () => {
+    const rujukan = { M0502: kad('M0502', 'F5', 2026, 0).jadual[0], M0501: kad('M0501', 'F5', 2026, 0).jadual[0], M0401: kad('M0401', 'F4', 2026, 0).jadual[0], M0301: kad('M0301', 'F3', 2026, 0).jadual[0] };
+    env.call('simpanTetapan', ad, { bulan: 11, kadar: { F1: 70, F2: 75, F3: 85, F4: 90, F5: 100 } });
+    assert.ok(env.call('jalankanNaikTingkatan', ad, 'NAIK 2027').success);
+    assert.ok(env.ss.getSheetByName('Rekod Tahunan').getLastRow() > 5);
+    const tab = { M0502: 'F5 2026', M0501: 'F5 2026', M0401: 'F5', M0301: 'F4' };
+    Object.keys(rujukan).forEach(m => assert.deepStrictEqual(kad(m, tab[m], 2026, 0).jadual[0], rujukan[m], 'kad ' + m));
+    assert.strictEqual(kad('M0401', 'F5', 2027, 2026).jadual[0].kadar, 100, 'tahun baharu guna kadar baharu');
+  });
+  test('Bayaran tunggakan 2026 selepas tamat/naik mengurangkan tunggakan bulan pada kad 2026 (kronologi)', () => {
+    const sebelum = kad('M0502', 'F5 2026', 2026, 0).jadual[0].rows;
+    assert.deepStrictEqual([sebelum[3].jumlah, sebelum[3].tunggakan, sebelum[4].jumlah], [40, 40, '']);
+    const hari = new Date(), iso = hari.getFullYear() + '-' + String(hari.getMonth() + 1).padStart(2, '0') + '-' + String(hari.getDate()).padStart(2, '0');
+    const r = env.call('rekodBayaran', kr, 'F5 2026', 'M0502', 'TGR_CARUMAN', 4, 80, '', false, iso, 'R7'); assert.ok(r.success, r.message);
+    const sel = kad('M0502', 'F5 2026', 2026, 0).jadual[0].rows;
+    assert.deepStrictEqual([sel[3].jumlah, sel[3].tunggakan, sel[3].resit], [80, 0, 'R2, R7']); assert.strictEqual(sel[3].tarikh, String(hari.getDate()).padStart(2, '0') + '/' + String(hari.getMonth() + 1).padStart(2, '0') + '/' + hari.getFullYear());
+    assert.deepStrictEqual([sel[4].jumlah, sel[4].tunggakan], [40, 40]);
+  });
+}
+
 console.log('\n' + pass + ' lulus, ' + failN + ' gagal\n');
 process.exit(failN ? 1 : 0);

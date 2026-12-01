@@ -96,7 +96,7 @@ function createEnv() {
   };
   const ctx = vm.createContext(g);
   const dir = path.join(__dirname, '..');
-  const files = ['Config', 'Data', 'Auth', 'Ledger', 'Pelajar', 'Naik', 'Setup', 'Pdf', 'Code'];
+  const files = ['Config', 'Data', 'Auth', 'Ledger', 'Pelajar', 'Naik', 'Setup', 'Kad', 'Pdf', 'Code'];
   const src = files.map(f => fs.readFileSync(path.join(dir, f + '.gs'), 'utf8')).join('\n;\n');
   vm.runInContext(src, ctx, { filename: 'gabungan.gs' });
   const call = (fn, ...args) => vm.runInContext(fn, ctx)(...args);

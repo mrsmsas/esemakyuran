@@ -124,4 +124,43 @@
   pre.out{ background:#f4f6f9; border-radius:8px; padding:10px; font-size:11px; max-height:260px; overflow:auto; white-space:pre-wrap; margin-top:10px; }
   tr.row-batal td{ color:#9aa3b0; text-decoration:line-through; }
   tr.row-batal td:last-child, tr.row-batal td .badge{ text-decoration:none; }
+  /* ===== Kad Rekod Bayaran ===== */
+  .kadbar{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; background:#f9fafb; border:1px dashed #cfd5df; border-radius:8px; padding:10px 12px; margin-bottom:12px; font-size:12px; }
+  .kadbar label{ display:flex; align-items:center; gap:6px; color:var(--muted); }
+  .kadbar input{ width:90px; margin:0; padding:6px 8px; }
+  .chk-row{ display:flex; gap:8px; align-items:flex-start; font-size:13px; margin-top:14px; }
+  .chk-row input{ margin-top:3px; }
+  #printArea{ display:none; }
+  @page{ size:A4 landscape; margin:7mm; }
+  @media print{
+    body > *:not(#printArea){ display:none !important; }
+    html, body{ background:#fff !important; }
+    #printArea{ display:block !important; }
+  }
+  .kad{ width:283mm; height:195mm; box-sizing:border-box; page-break-after:always; break-after:page; font-family:Arial,sans-serif; font-size:8.6pt; color:#000; position:relative; overflow:hidden; }
+  .kad.akhir{ page-break-after:auto; break-after:auto; }
+  .k-title{ display:flex; align-items:center; justify-content:center; gap:10px; text-align:center; font-size:9.5pt; line-height:1.35; margin-bottom:2mm; }
+  .k-title img{ height:15mm; width:auto; }
+  .k-info{ display:grid; grid-template-columns:1.15fr 1fr; gap:6mm; margin-bottom:3mm; }
+  .kf{ display:flex; align-items:center; gap:2mm; min-height:6.4mm; border-bottom:1px dotted #555; padding:0.4mm 0; }
+  .kf > span:first-child{ width:34mm; flex:none; font-size:8pt; }
+  .kf .sp{ margin-left:4mm; width:auto; }
+  .kf b{ font-weight:600; flex:1; }
+  .kf-al{ min-height:11mm; align-items:flex-start; }
+  .kbx{ display:flex; gap:0; }
+  .kb{ display:inline-block; width:5.2mm; height:5.8mm; border:1px solid #000; margin-right:-1px; text-align:center; font-weight:700; line-height:5.8mm; font-size:9pt; }
+  .kat{ display:grid; grid-template-columns:repeat(4,auto); gap:1.2mm 4mm; border:0; }
+  .kk{ display:flex; align-items:center; gap:1.5mm; font-size:7.6pt; white-space:nowrap; }
+  .cb{ display:inline-block; width:3.6mm; height:3.6mm; border:1.1px solid #000; position:relative; }
+  .cb.on::after{ content:'✓'; position:absolute; left:0.2mm; top:-1.4mm; font-size:11pt; font-weight:700; line-height:1; }
+  .k-jadual{ display:grid; grid-template-columns:1fr 1fr; gap:6mm; }
+  .kt{ width:100%; border-collapse:collapse; table-layout:fixed; font-size:8pt; }
+  .kt td, .kt th{ border:1px solid #000; padding:0 1.2mm; height:8.1mm; overflow:hidden; background:transparent; position:static; color:#000; text-transform:none; text-align:center; }
+  .kt th{ font-size:6.8pt; font-weight:700; line-height:1.1; height:9mm; background:#eee; }
+  .kt td.b{ text-align:left; font-weight:700; font-size:7.2pt; background:#eee; width:25mm; line-height:1.1; }
+  .kt td.n{ text-align:right; padding-right:1.6mm; }
+  .kt tr.kth td{ background:#fff; font-size:8.6pt; text-align:left; height:8mm; }
+  .kt tr.luar td:not(.b){ background:repeating-linear-gradient(135deg,#fff 0 2mm,#ddd 2mm 2.3mm); }
+  .kt tr:hover td{ background:inherit; }
+  .knota{ font-size:6.8pt; margin-top:1mm; color:#222; min-height:6mm; line-height:1.3; }
 </style>

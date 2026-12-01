@@ -29,6 +29,7 @@ Peranan dikuatkuasakan **di server** (`requireRole_`), bukan sekadar disembunyik
 | `Pelajar.gs` | Tambah / sunting / import pukal (dengan semakan dahulu), kelas pukal, tetapan |
 | `Naik.gs` | Naik tingkatan akhir tahun (semakan, sandaran, arkib, anjak tahun) |
 | `Setup.gs` | Sediakan sistem pada sheet (idempotent) |
+| `Kad.gs` | Data **Kad Rekod Bayaran Yuran Persekolahan** (salinan fail akhir tahun) |
 | `Pdf.gs` | Surat notis tunggal & berkelompok |
 | `Code.gs` | `doGet` + log masuk ibu bapa |
 | `Login.html`, `Admin.html`, `Stylesheet.html` | Antara muka |
@@ -40,6 +41,19 @@ Peranan dikuatkuasakan **di server** (`requireRole_`), bukan sekadar disembunyik
   Lajur W, X, Y, Z dan slot tahun semasa ialah **formula yang tidak pernah ditimpa** oleh aplikasi.
 - Batal bayaran menukar status kepada `BATAL` (rekod kekal untuk audit). Kerani: bayaran sendiri < 24 jam.
 - Bayaran **tunggakan tahun lepas** mengurangkan sel tunggakan (input) dan dicatat dalam Lejar; batal memulihkannya.
+
+## Kad Rekod Bayaran (salinan fail akhir tahun)
+
+Menyerupai kad kertas sedia ada: tajuk MRSM SAS, nama, no. KP, alamat, kategori, no. akaun / no. maktab (kotak), telefon, tarikh daftar, homeroom
+dan **dua jadual tahun** (kiri/kanan): Yuran Pendaftaran + Januari–Disember dengan *Tarikh Bayaran, No. Resit, Jumlah Bayaran, Jumlah Tunggakan*.
+
+- Dicetak melalui pelayar (`@page` **A4 landskap**, satu helaian setiap pelajar; boleh "Simpan sebagai PDF"). Pilih pelajar di *Senarai & Cetak* → **Cetak Kad Rekod**.
+- Rekod bayaran kini mengambil **Tarikh Bayaran** dan **No. Resit / Kaedah**. Bayaran diperuntukkan kepada bulan secara kronologi
+  (bulan tertua dahulu; kadar sebulan; bil. bulan & bulan mula dalam *Tetapan*). Bayaran sebelum sistem ini (baki awal) tiada tarikh/resit.
+- Tahun lepas dicetak dari tab **Rekod Tahunan** (gambar kewangan yang ditulis semasa naik tingkatan) + Lejar.
+  Kad tahun yang sama **tidak berubah** sebelum/selepas naik tingkatan (diuji).
+- Alamat tetap & no. telefon (tiada dalam F1–F5) disimpan dalam tab pilihan **Tambahan** (No. Maktab | Alamat | Telefon) — susun atur F1–F5 tidak berubah.
+- Cetak kad tahun semasa **sebelum** naik tingkatan (kotak pengesahan wajib dalam skrin Naik Tingkatan).
 
 ## Naik tingkatan
 
@@ -61,8 +75,8 @@ Sandaran penuh (salinan spreadsheet) dibuat dahulu secara automatik.
 ## Ujian
 
 ```bash
-node test/backend.test.js        # 41 ujian logik pelayan (Sheets & Apps Script ditiru)
-NODE_PATH=$(npm root -g) node test/e2e.js /tmp   # 24 ujian pelayar (Playwright) -> kod pelayan sebenar
+node test/backend.test.js        # 51 ujian logik pelayan (Sheets & Apps Script ditiru)
+NODE_PATH=$(npm root -g) node test/e2e.js /tmp   # 26 ujian pelayar (Playwright) -> kod pelayan sebenar
 ```
 
 Ujian menggunakan tiruan Google Sheets/Apps Script (`test/gas-mock.js`). **Penukaran HTML→PDF sebenar, thumbnail Drive,
