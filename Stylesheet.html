@@ -106,4 +106,22 @@
   tr.row-selected td{ background:#fff8e1; }
   .progress{ font-size:12px; color:var(--navy); background:#f4e5b2; border-radius:8px; padding:9px 12px; margin-bottom:10px; display:none; }
   .progress.show{ display:block; }
+  /* ===== v2: navigasi, peranan, borang, laporan ===== */
+  .navtabs{ display:flex; gap:6px; flex-wrap:wrap; margin-bottom:16px; }
+  .navtab{ padding:9px 16px; border-radius:var(--radius); border:1px solid #d5d9e0; background:#fff; color:var(--navy); font-weight:600; font-size:13px; cursor:pointer; }
+  .navtab.active{ background:var(--navy); color:#fff; border-color:var(--navy); }
+  .role-kerani .admin-only{ display:none !important; }
+  textarea{ width:100%; padding:10px 12px; border:1px solid #d5d9e0; border-radius:8px; font-size:12px; font-family:Consolas,monospace; margin:8px 0; }
+  input[type=file]{ font-size:12px; margin:6px 0; }
+  .hint{ font-size:12px; color:var(--muted); margin:4px 0 12px; line-height:1.5; }
+  .muted{ color:var(--muted); font-size:11px; }
+  .steps{ font-size:13px; line-height:1.8; padding-left:20px; margin:0 0 10px; }
+  .sub-h{ font-size:13px; color:var(--navy); margin:16px 0 8px; }
+  ul.isu{ list-style:none; padding:0; margin:12px 0; font-size:12px; }
+  ul.isu li{ padding:8px 10px; border-radius:8px; margin-bottom:6px; }
+  ul.isu li.ralat{ background:#fdeaea; color:var(--danger); }
+  ul.isu li.amaran{ background:#fff8e1; color:#7a5b00; }
+  pre.out{ background:#f4f6f9; border-radius:8px; padding:10px; font-size:11px; max-height:260px; overflow:auto; white-space:pre-wrap; margin-top:10px; }
+  tr.row-batal td{ color:#9aa3b0; text-decoration:line-through; }
+  tr.row-batal td:last-child, tr.row-batal td .badge{ text-decoration:none; }
 </style>

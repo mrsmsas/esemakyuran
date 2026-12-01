@@ -1,44 +1,75 @@
-# eYuran — MRSM Sultan Azlan Shah
+# eYuran v2 — MRSM Sultan Azlan Shah (cabang `sistem-baru`)
 
-Sistem semakan status yuran dan caruman pelajar (Google Apps Script web app + Google Sheets).
+Sistem semakan & pengurusan yuran/caruman pelajar. **Versi 2: semua data diisi dan diurus melalui web app**;
+Google Sheet hanya pangkalan data dan **susun atur Excel asal (tab F1–F5, lajur A–Z) tidak berubah**.
 
-## Struktur
+> Cabang ini menyasar **SALINAN UJIAN** (`SS_ID` dalam `Config.gs`). Sheet sebenar tidak disentuh.
+> Cabang `main` ialah versi lama yang sedang digunakan.
+
+## Peranan
+
+| | Kerani | Admin |
+|---|:-:|:-:|
+| Lihat senarai, tapis, cetak surat (seorang / pukal) | ✔ | ✔ |
+| Rekod bayaran | ✔ | ✔ |
+| Batal bayaran | sendiri, dalam 24 jam | semua |
+| Tambah / sunting / import pelajar | | ✔ |
+| Naik tingkatan, Tetapan kadar, Urus pengguna | | ✔ |
+
+Peranan dikuatkuasakan **di server** (`requireRole_`), bukan sekadar disembunyikan dalam skrin.
+
+## Struktur kod
 
 | Fail | Fungsi |
-|------|--------|
-| `Code.gs` | Backend: log masuk, data pelajar, rekod bayaran, jana notis PDF |
-| `Login.html` | UI: log masuk, dashboard ibu bapa, panel admin |
-| `Stylesheet.html` | CSS (di-include oleh `Login.html`) |
-| `appsscript.json` | Manifest projek Apps Script |
+|---|---|
+| `Config.gs` | ID sheet, pemalar, peta lajur, letterhead surat |
+| `Data.gs` | Capaian tab/tetapan, cari pelajar, `mapRow`, audit, senarai pelajar |
+| `Auth.gs` | Log masuk (hash + had percubaan), sesi, peranan, pengurusan pengguna |
+| `Ledger.gs` | **Lejar bayaran (Cara A)**: rekod, batal, paparan |
+| `Pelajar.gs` | Tambah / sunting / import pukal (dengan semakan dahulu), kelas pukal, tetapan |
+| `Naik.gs` | Naik tingkatan akhir tahun (semakan, sandaran, arkib, anjak tahun) |
+| `Setup.gs` | Sediakan sistem pada sheet (idempotent) |
+| `Pdf.gs` | Surat notis tunggal & berkelompok |
+| `Code.gs` | `doGet` + log masuk ibu bapa |
+| `Login.html`, `Admin.html`, `Stylesheet.html` | Antara muka |
 
-Data disimpan dalam Google Sheet (tab `F1`–`F5`, `Admin`, `Log Transaksi`). ID sheet ada dalam `Code.gs` (`SS_ID`).
+## Cara A — lejar bayaran
 
-## Nota
+- Setiap bayaran = satu baris dalam tab **Lejar** (ID, tarikh, pelajar, jenis, jumlah, oleh, status, tahun).
+- Lajur **X (Bayaran)** = `baki awal + SUMIFS(Lejar, pelajar, jenis=CARUMAN_SEMASA, status=AKTIF, tahun=Tetapan!B1)`.
+  Lajur W, X, Y, Z dan slot tahun semasa ialah **formula yang tidak pernah ditimpa** oleh aplikasi.
+- Batal bayaran menukar status kepada `BATAL` (rekod kekal untuk audit). Kerani: bayaran sendiri < 24 jam.
+- Bayaran **tunggakan tahun lepas** mengurangkan sel tunggakan (input) dan dicatat dalam Lejar; batal memulihkannya.
 
-- Jangan commit kata laluan, token atau data pelajar ke repo.
+## Naik tingkatan
 
-## Penggunaan dengan clasp
+Setiap tab mempunyai tetingkap 5 tahun (slot 1..5 = tahun pelajar di Tingkatan 1..5), jadi **baris dipindah tanpa mengubah angka**
+dan pengepala tahun tab dianjak +1:
+
+`F5` → arkib `F5 2026` (nilai dibekukan, masih boleh dicari & dibayar) · `F4→F5` · `F3→F4` · `F2→F3` · `F1→F2` · `F1` dikosongkan.
+Tunggakan tahun semasa yang belum dijelas dibekukan pada lajur tahun itu; kadar baharu dari **Tetapan**.
+Sandaran penuh (salinan spreadsheet) dibuat dahulu secara automatik.
+
+## Pasang pada salinan ujian
+
+1. Cipta projek Apps Script baharu; salin semua `*.gs`, `*.html`, `appsscript.json`.
+2. `SS_ID` dalam `Config.gs` mesti ID **salinan ujian**.
+3. Jalankan fungsi `sediakanSistem` sekali (beri kebenaran). Semak tab **Semakan** untuk pelajar yang nilainya tidak konsisten.
+4. Di tab **Admin**: tukar peranan akaun kerani kepada `Kerani`. Kata laluan lama (teks biasa) dinaik taraf kepada hash pada log masuk pertama; **tukar kata laluan semua akaun**.
+5. Deploy → Web app (Execute as: Me, Access: Anyone).
+
+## Ujian
 
 ```bash
-npm i -g @google/clasp
-clasp login
-clasp clone <SCRIPT_ID>   # atau: clasp push dari repo ini
+node test/backend.test.js        # 41 ujian logik pelayan (Sheets & Apps Script ditiru)
+NODE_PATH=$(npm root -g) node test/e2e.js /tmp   # 24 ujian pelayar (Playwright) -> kod pelayan sebenar
 ```
 
-## Ciri admin
+Ujian menggunakan tiruan Google Sheets/Apps Script (`test/gas-mock.js`). **Penukaran HTML→PDF sebenar, thumbnail Drive,
+`makeCopy` dan kebenaran OAuth hanya boleh diuji dalam Apps Script** — uji dengan 2–3 pelajar dahulu.
 
-- Penapis: tingkatan, kelas, guru homeroom, status tunggakan (lalai: ada tunggakan sahaja), jenis tunggakan, jumlah minimum, susunan, carian.
-- Pilih pelajar (satu-satu, semua dipaparkan, atau semua yang ada tunggakan) dan **cetak surat notis berkelompok**: satu PDF, satu helaian setiap pelajar. Maksimum 40 helaian setiap fail (`BULK_MAX`); jika lebih, dijana beberapa fail.
-- "Ada tunggakan" bermaksud jumlah Tunggakan Caruman + Tunggakan Pendaftaran > 0 (apa yang tertera dalam surat).
+## Belum dibuat / perlu dibincang
 
-## Keselamatan
-
-- Fungsi admin (`getAllStudents`, `rekodBayaran`, `generateBulkNoticePDF`) memerlukan token sesi yang disemak di server (`CacheService`, 6 jam). Nama dalam Log Transaksi diambil dari sesi, bukan dari pelayar.
-- Data sheet di-escape sebelum dipaparkan.
-
-## Isu diketahui (belum dibaiki)
-
-1. Kata laluan admin masih teks biasa dalam tab `Admin` (patut di-hash).
-2. `generateStatementPDF(sheetName, rowIndex)` (surat tunggal, digunakan oleh ibu bapa) belum disekat: pengguna boleh menukar `rowIndex` untuk mendapatkan surat pelajar lain.
-3. Log masuk ibu bapa (No. Maktab / No. KP) tiada had percubaan.
-4. Bayaran melebihi tunggakan dihadkan kepada 0 tetapi log mencatat jumlah penuh.
+- Perlindungan sheet (hanya skrip boleh edit) — hidupkan semasa pelancaran.
+- Lebihan bayaran (baki negatif) tidak dibawa ke tahun depan secara automatik (amaran dipaparkan).
+- Had percubaan log masuk ibu bapa (Apps Script tiada IP klien).

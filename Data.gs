@@ -1,0 +1,151 @@
+/************************************************************
+ * Data.gs — Capaian sheet, tab, tetapan, pelajar
+ ************************************************************/
+
+function ss_() { if (!ss_.c) ss_.c = SpreadsheetApp.openById(SS_ID); return ss_.c; }
+
+function n(v)  { const f = parseFloat(v); return isNaN(f) ? 0 : f; }
+function rnd2_(v) { return Math.round(n(v) * 100) / 100; }
+function fmtTarikh(v) {
+  if (!v) return '';
+  try { return (v instanceof Date) ? Utilities.formatDate(v, Session.getScriptTimeZone(), 'dd/MM/yyyy') : String(v); }
+  catch (e) { return String(v); }
+}
+function normMaktab_(v) { return String(v == null ? '' : v).trim().toUpperCase(); }
+function fail_(msg, extra) { return Object.assign({ success:false, message:msg }, extra || {}); }
+
+// ---------- Tab ----------
+function listTabs_() {
+  const names = ss_().getSheets().map(s => s.getName());
+  const act = ACTIVE_TABS.filter(t => names.indexOf(t) > -1);
+  const arc = names.filter(x => TAMAT_RE.test(x)).sort().reverse();
+  return act.concat(arc);
+}
+function tabLabel_(t) {
+  const m = /^F([1-5])$/.exec(t);
+  if (m) return 'Tingkatan ' + m[1];
+  const a = TAMAT_RE.exec(t);
+  return a ? ('Tamat F5 ' + a[1]) : t;
+}
+function isActiveTab_(t) { return ACTIVE_TABS.indexOf(t) > -1; }
+// Indeks slot (0-4) tahun semasa bagi tab aktif F_j  =>  j-1. Tab arkib => -1
+function slotSemasa_(t) { const m = /^F([1-5])$/.exec(t); return m ? (parseInt(m[1], 10) - 1) : -1; }
+
+// Senarai tab untuk dropdown ibu bapa (label sahaja, tiada data)
+function getTabListPublic() {
+  return listTabs_().map(t => ({ key:t, label:tabLabel_(t) }));
+}
+
+// ---------- Tetapan ----------
+function getSetting_(key, def) {
+  const sh = ss_().getSheetByName(SHEET_TETAPAN);
+  if (!sh) return def;
+  const v = sh.getDataRange().getValues();
+  for (let i = 0; i < v.length; i++) if (String(v[i][0]).trim() === key) return (v[i][1] === '' ? def : v[i][1]);
+  return def;
+}
+function tahunSemasa_() { return parseInt(getSetting_('TAHUN_SEMASA', new Date().getFullYear()), 10); }
+function bulanCaruman_() { return n(getSetting_('BULAN_CARUMAN', 11)); }
+
+// ---------- Baca tab / cari pelajar ----------
+function readTab_(tab) {
+  const sheet = ss_().getSheetByName(tab);
+  if (!sheet) return null;
+  const values = sheet.getDataRange().getValues();
+  return { tab, sheet, values, headers: (values[0] || []).slice(0, LAST_COL) };
+}
+
+function cariPelajar_(noMaktab, tabHint) {
+  const key = normMaktab_(noMaktab);
+  if (!key) return null;
+  const tabs = listTabs_();
+  const order = (tabHint && tabs.indexOf(tabHint) > -1) ? [tabHint].concat(tabs.filter(t => t !== tabHint)) : tabs;
+  for (let k = 0; k < order.length; k++) {
+    const t = readTab_(order[k]);
+    if (!t) continue;
+    for (let i = 1; i < t.values.length; i++) {
+      const r = t.values[i];
+      if (r[COL.NAMA - 1] && normMaktab_(r[COL.NO_MAKTAB - 1]) === key) {
+        return { tab:t.tab, sheet:t.sheet, rowIndex:i + 1, row:r.slice(0, LAST_COL), headers:t.headers };
+      }
+    }
+  }
+  return null;
+}
+
+// Semua No. Maktab sedia ada (semua tab) — untuk semakan pendua
+function semuaNoMaktab_() {
+  const set = {};
+  listTabs_().forEach(tab => {
+    const t = readTab_(tab);
+    for (let i = 1; i < t.values.length; i++) {
+      const k = normMaktab_(t.values[i][COL.NO_MAKTAB - 1]);
+      if (k && t.values[i][COL.NAMA - 1]) set[k] = tab;
+    }
+  });
+  return set;
+}
+
+// ---------- Peta data ----------
+function mapRow(row, rowIndex, tab, headers) {
+  const lab = cols => cols.map(c => headers[c - 1]);
+  return {
+    rowIndex, tab, tabLabel: tabLabel_(tab), aktif: isActiveTab_(tab),
+    sheetName: tab,
+    tingkatan: row[COL.TINGKATAN_COL - 1] || (isActiveTab_(tab) ? tab.slice(1) : '5'),
+    labelTahunYuran: lab(TYR),
+    labelTahunCaruman: lab(TCR),
+    slotSemasa: slotSemasa_(tab),
+    maklumatDiri: {
+      nama: row[COL.NAMA - 1], bantuanPend: row[COL.BANTUAN - 1], noKp: row[COL.NO_KP - 1],
+      noMaktab: row[COL.NO_MAKTAB - 1], noAkaun: row[COL.NO_AKAUN - 1], kategori: row[COL.KATEGORI - 1],
+      tarikhDaftar: fmtTarikh(row[COL.TARIKH_DAFTAR - 1]), kelas: row[COL.KELAS - 1], guru: row[COL.GURU - 1]
+    },
+    yuran: {
+      kadarCaruman: n(row[COL.KADAR - 1]),
+      kadarCaruman2026: n(row[COL.KADAR - 1]),
+      tgrYuran: TYR.map(c => n(row[c - 1])),
+      jmlTgrYuran: n(row[COL.JML_TGK_YUR - 1]),
+      tgrCaruman: TCR.map(c => n(row[c - 1])),
+      jmlCarumanPatut: n(row[COL.JML_CARUMAN_PATUT - 1]),
+      bayaranSemasa: n(row[COL.BAYARAN_SEMASA - 1]),
+      bayaran2026: n(row[COL.BAYARAN_SEMASA - 1]),
+      jmlTgrCaruman: n(row[COL.JML_TGK_CARUMAN - 1]),
+      baki: n(row[COL.BAKI - 1])
+    }
+  };
+}
+
+// ---------- Audit ----------
+function audit_(oleh, tindakan, rujukan, sebelum, selepas) {
+  const ss = ss_();
+  let sh = ss.getSheetByName(SHEET_AUDIT);
+  if (!sh) { sh = ss.insertSheet(SHEET_AUDIT); sh.appendRow(['Tarikh','Oleh','Tindakan','Rujukan','Sebelum','Selepas']); }
+  const j = v => (v == null || v === '') ? '' : (typeof v === 'string' ? v : JSON.stringify(v));
+  sh.appendRow([new Date(), oleh, tindakan, rujukan, j(sebelum), j(selepas)]);
+}
+
+// ---------- Senarai pelajar (admin) ----------
+// tabFilter: '' = semua tab aktif, 'TAMAT' = semua arkib, atau nama tab tertentu
+function getAllStudents(token, tabFilter) {
+  requireRole_(token, [ROLE_ADMIN, ROLE_KERANI]);
+  const tabs = listTabs_();
+  let keys;
+  if (!tabFilter) keys = tabs.filter(isActiveTab_);
+  else if (tabFilter === 'TAMAT') keys = tabs.filter(t => !isActiveTab_(t));
+  else keys = tabs.indexOf(tabFilter) > -1 ? [tabFilter] : [];
+  const list = [];
+  keys.forEach(tab => {
+    const t = readTab_(tab);
+    for (let i = 1; i < t.values.length; i++) {
+      if (!t.values[i][COL.NAMA - 1]) continue;
+      list.push(mapRow(t.values[i].slice(0, LAST_COL), i + 1, tab, t.headers));
+    }
+  });
+  return list;
+}
+
+function getTabListAdmin(token) {
+  requireRole_(token, [ROLE_ADMIN, ROLE_KERANI]);
+  return getTabListPublic();
+}

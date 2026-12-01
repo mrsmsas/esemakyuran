@@ -19,38 +19,29 @@
 
     <div class="tabs">
       <div class="tab-btn active" id="tabParent" onclick="switchTab('parent')">Ibu Bapa</div>
-      <div class="tab-btn" id="tabAdmin" onclick="switchTab('admin')">Admin / Kakitangan</div>
+      <div class="tab-btn" id="tabAdmin" onclick="switchTab('admin')">Kakitangan</div>
     </div>
 
     <div id="loginMsg" class="msg"></div>
 
-    <!-- Borang Ibu Bapa -->
     <div id="parentLoginForm">
       <div class="field-label">Pilih Tingkatan</div>
-      <select id="tingkatanSelect">
-        <option value="">-- Sila Pilih Tingkatan --</option>
-        <option value="F1">Tingkatan 1</option>
-       <option value="F2">Tingkatan 2</option>
-        <option value="F3">Tingkatan 3</option>
-        <option value="F4">Tingkatan 4</option>
-        <option value="F5">Tingkatan 5</option>
-      </select>
+      <select id="tingkatanSelect"><option value="">Memuatkan...</option></select>
       <div class="field-label">No. Maktab</div>
-      <input type="text" id="idInput" placeholder="Cth: AK221162">
+      <input type="text" id="idInput" placeholder="Cth: AK221162" onkeydown="if(event.key==='Enter')doLoginParent()">
       <button class="btn btn-primary" style="width:100%" onclick="doLoginParent()">Semak Status Yuran</button>
     </div>
 
-    <!-- Borang Admin -->
     <div id="adminLoginForm" class="hidden">
       <div class="field-label">Username</div>
-      <input type="text" id="adminUser" placeholder="Username admin">
+      <input type="text" id="adminUser" placeholder="Username" autocomplete="username">
       <div class="field-label">Kata Laluan</div>
-      <input type="password" id="adminPass" placeholder="Kata laluan">
-      <button class="btn btn-primary" style="width:100%" onclick="doLoginAdmin()">Log Masuk Admin</button>
+      <input type="password" id="adminPass" placeholder="Kata laluan" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLoginAdmin()">
+      <button class="btn btn-primary" style="width:100%" onclick="doLoginAdmin()">Log Masuk</button>
     </div>
 
     <div style="text-align:center;margin-top:20px;font-size:10px;color:var(--muted)">
-      Unit Pembangunan Pelajar &amp; Unit ICT MRSM SAS 2026
+      Unit Pembangunan Pelajar &amp; Unit ICT MRSM SAS
     </div>
   </div>
 </div>
@@ -64,369 +55,34 @@
     </div>
     <button class="btn btn-outline" style="color:white;border-color:rgba(255,255,255,0.6)" onclick="logout()">Log Keluar</button>
   </div>
-
   <div class="container">
-
-    <!-- KAD A: MAKLUMAT DIRI -->
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
         <h2 style="border:none;margin:0;padding:0">Maklumat Diri Pelajar</h2>
-        <button class="btn btn-gold" onclick="downloadStatement(cSheetName, cRowIndex, this)">📄 Jana Notis PDF</button>
+        <button class="btn btn-gold" onclick="downloadStatement(null, null, this)">📄 Jana Notis PDF</button>
       </div>
       <div class="grid-3" id="maklumatDiriBox" style="margin-top:14px"></div>
     </div>
-
-    <!-- KAD C: JADUAL TUNGGAKAN -->
     <div class="card">
       <h2>Ringkasan Tunggakan Bayaran</h2>
-      <div style="overflow-x:auto">
-        <table id="jadualTunggakan" class="tbl-tunggakan"></table>
-      </div>
-    </div>
-
-  </div>
-</div>
-
-<!-- ===== DASHBOARD ADMIN ===== -->
-<div id="adminDashboard" class="hidden">
-  <div class="header-bar">
-    <div>
-      <div style="font-size:18px;font-weight:700">eYuran — Panel Admin</div>
-      <div class="sub" id="adminNamaLabel">MRSM Sultan Azlan Shah</div>
-    </div>
-    <button class="btn btn-outline" style="color:white;border-color:rgba(255,255,255,0.6)" onclick="logout()">Log Keluar</button>
-  </div>
-  <div class="container">
-
-    <!-- PENAPIS -->
-    <div class="card">
-      <h2>Penapis</h2>
-      <div class="filter-grid">
-        <div>
-          <div class="field-label">Tingkatan</div>
-          <select id="tingkatanFilter" onchange="loadAllStudents()">
-            <option value="">Semua Tingkatan</option>
-            <option value="F1">Tingkatan 1</option>
-            <option value="F2">Tingkatan 2</option>
-            <option value="F3">Tingkatan 3</option>
-            <option value="F4">Tingkatan 4</option>
-            <option value="F5">Tingkatan 5</option>
-          </select>
-        </div>
-        <div>
-          <div class="field-label">Kelas</div>
-          <select id="kelasFilter" onchange="renderTable()"><option value="">Semua Kelas</option></select>
-        </div>
-        <div>
-          <div class="field-label">Guru Homeroom</div>
-          <select id="guruFilter" onchange="renderTable()"><option value="">Semua Guru</option></select>
-        </div>
-        <div>
-          <div class="field-label">Status Tunggakan</div>
-          <select id="statusFilter" onchange="renderTable()">
-            <option value="">Semua</option>
-            <option value="ada" selected>Ada tunggakan sahaja</option>
-            <option value="tiada">Tiada tunggakan</option>
-          </select>
-        </div>
-        <div>
-          <div class="field-label">Jenis Tunggakan</div>
-          <select id="jenisFilter" onchange="renderTable()">
-            <option value="">Mana-mana</option>
-            <option value="caruman">Wang Caruman sahaja</option>
-            <option value="yuran">Pendaftaran sahaja</option>
-            <option value="kedua">Kedua-duanya</option>
-          </select>
-        </div>
-        <div>
-          <div class="field-label">Jumlah Tunggakan Minimum (RM)</div>
-          <input type="number" id="minFilter" placeholder="0" min="0" step="0.01" oninput="renderTable()">
-        </div>
-        <div>
-          <div class="field-label">Susunan</div>
-          <select id="sortFilter" onchange="renderTable()">
-            <option value="kelas">Kelas, kemudian nama</option>
-            <option value="nama">Nama (A-Z)</option>
-            <option value="tertinggi">Tunggakan tertinggi dahulu</option>
-          </select>
-        </div>
-        <div>
-          <div class="field-label">Carian</div>
-          <input type="text" id="searchInput" placeholder="Nama / no. maktab / no. KP..." oninput="renderTable()">
-        </div>
-      </div>
-      <div class="filter-actions">
-        <button class="btn btn-outline btn-sm" style="color:var(--navy)" onclick="resetFilters()">Set Semula Penapis</button>
-        <button class="btn btn-gold btn-sm" onclick="loadAllStudents()">↺ Muat Semula Data</button>
-      </div>
-    </div>
-
-    <!-- SENARAI PELAJAR + CETAK -->
-    <div class="card">
-      <div id="bulkProgress" class="progress"></div>
-      <div class="toolbar">
-        <div class="info" id="countInfo"></div>
-        <div class="actions">
-          <button class="btn btn-outline btn-sm" style="color:var(--navy)" onclick="selectVisible(true)">Pilih Semua Dipaparkan</button>
-          <button class="btn btn-outline btn-sm" style="color:var(--navy)" onclick="selectVisibleOwing()">Pilih Yang Ada Tunggakan</button>
-          <button class="btn btn-outline btn-sm" style="color:var(--navy)" onclick="clearSelection()">Kosongkan Pilihan</button>
-          <button class="btn btn-primary btn-sm" id="btnBulk" onclick="printSelected()">🖨 Cetak Surat Terpilih (0)</button>
-        </div>
-      </div>
-      <div id="tableWrap"><div class="loader">Memuatkan data...</div></div>
-    </div>
-
-  </div>
-</div>
-
-<!-- ===== MODAL REKOD BAYARAN ===== -->
-<div id="paymentModal" class="modal-overlay">
-  <div class="modal-box">
-    <h2 style="margin-top:0;color:var(--navy)">Rekod Bayaran</h2>
-    <div id="modalStudentName" style="font-weight:700;margin-bottom:12px;font-size:13px"></div>
-    <div class="field-label">Jenis Bayaran</div>
-    <select id="jenisBayaran" onchange="refreshTahunOpt()">
-      <option value="CARUMAN_2026">Bayaran Wang Caruman 2026</option>
-      <option value="TGR_YURAN">Bayaran Tunggakan Yuran Pendaftaran</option>
-      <option value="TGR_CARUMAN">Bayaran Tunggakan Wang Caruman</option>
-    </select>
-    <div id="tahunWrap">
-      <div class="field-label">Pilih Tempoh</div>
-      <select id="tahunTunggakan"></select>
-    </div>
-    <div class="field-label">Jumlah Bayaran (RM)</div>
-    <input type="number" id="jumlahBayaran" placeholder="0.00" step="0.01">
-    <div class="field-label">Catatan (pilihan)</div>
-    <input type="text" id="catatanBayaran" placeholder="Cth: Bayaran tunai / resit no...">
-    <div id="modalMsg" class="msg"></div>
-    <div style="display:flex;gap:10px;margin-top:12px">
-      <button class="btn btn-outline" style="flex:1" onclick="closeModal()">Batal</button>
-      <button class="btn btn-primary" style="flex:1" onclick="submitPayment()">Simpan Bayaran</button>
+      <div style="overflow-x:auto"><table id="jadualTunggakan" class="tbl-tunggakan"></table></div>
     </div>
   </div>
 </div>
+
+<?!= include('Admin'); ?>
 
 <script>
-  // ---- STATE ----
-  let cAdmin = null, cToken = null, allStudents = [], cSheetName = null, cRowIndex = null;
-  let modalSheetName = null, modalRowIndex = null, modalStudent = null;
-  const selected = new Set();      // kunci "F4|12" bagi pelajar yang dipilih untuk cetak
-  const BULK_CHUNK = 25;           // saiz mula; dibahagi dua secara automatik jika penukaran PDF gagal (mesti <= BULK_MAX di Code.gs)
-
-  // ---- UTILS ----
+  // ===== Utiliti dikongsi (ibu bapa & admin) =====
+  let cToken = null, cParentToken = null, cAdmin = null;
   const esc = v => String(v==null?'':v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const gs = (fn, ...args) => new Promise((ok, fail) => google.script.run.withSuccessHandler(ok).withFailureHandler(fail)[fn](...args));
-  const keyOf = s => s.sheetName + '|' + s.rowIndex;
-  const tgk = s => (s.yuran.jmlTgrCaruman||0) + (s.yuran.jmlTgrYuran||0);   // jumlah tunggakan yang tertera dalam surat
   const RM = v => 'RM ' + Number(v||0).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2});
   const $ = id => document.getElementById(id);
   const show = id => $(id).classList.remove('hidden');
   const hide = id => $(id).classList.add('hidden');
   function showMsg(id, txt, type) { const e=$(id); e.textContent=txt; e.className='msg '+type; e.style.display='block'; }
 
-  function getStatusBaki(baki) {
-    baki = Number(baki||0);
-    if (baki<0) return { text:'LEBIHAN BAYARAN', cls:'badge-lebihan', key:'status-lebihan' };
-    if (baki===0) return { text:'TIADA TUNGGAKAN', cls:'badge-ok', key:'status-ok' };
-    return { text:'ADA TUNGGAKAN', cls:'badge-owe', key:'status-owe' };
-  }
-
-  // ---- TAB LOGIN ----
-  function switchTab(tab) {
-    $('tabParent').classList.toggle('active', tab==='parent');
-    $('tabAdmin').classList.toggle('active', tab==='admin');
-    $('parentLoginForm').classList.toggle('hidden', tab!=='parent');
-    $('adminLoginForm').classList.toggle('hidden', tab!=='admin');
-    $('loginMsg').style.display='none';
-  }
-
-  // ---- LOGIN IBU BAPA ----
-  function doLoginParent() {
-    const val  = $('idInput').value.trim();
-    const shet = $('tingkatanSelect').value;
-    if (!shet) { showMsg('loginMsg','Sila pilih tingkatan dahulu.','error'); return; }
-    if (!val)  { showMsg('loginMsg','Sila masukkan No. Maktab.','error'); return; }
-    const btn = document.querySelector('#parentLoginForm button');
-    btn.textContent='Sedang mencari...'; btn.disabled=true;
-    $('loginMsg').style.display='none';
-    google.script.run
-      .withSuccessHandler(res => {
-        btn.textContent='Semak Status Yuran'; btn.disabled=false;
-        if (res.success) { cSheetName=res.student.sheetName; cRowIndex=res.student.rowIndex; renderParent(res.student); show('parentDashboard'); hide('loginScreen'); }
-        else showMsg('loginMsg', res.message, 'error');
-      })
-      .withFailureHandler(err => { btn.textContent='Semak Status Yuran'; btn.disabled=false; showMsg('loginMsg','Ralat: '+err.message,'error'); })
-      .loginParent(shet, val);
-  }
-
-  // ---- LOGIN ADMIN ----
-  function doLoginAdmin() {
-    const u=$('adminUser').value.trim(), p=$('adminPass').value;
-    if (!u||!p) { showMsg('loginMsg','Sila lengkapkan username & kata laluan.','error'); return; }
-    google.script.run
-      .withSuccessHandler(res => {
-        if (res.success) { cAdmin=res.admin; cToken=res.token; $('adminNamaLabel').textContent='MRSM Sultan Azlan Shah — '+res.admin.nama; show('adminDashboard'); hide('loginScreen'); loadAllStudents(); }
-        else showMsg('loginMsg', res.message, 'error');
-      })
-      .withFailureHandler(err => showMsg('loginMsg','Ralat: '+err.message,'error'))
-      .loginAdmin(u, p);
-  }
-  function logout() { location.reload(); }
-
-  // ---- RENDER DASHBOARD IBU BAPA ----
-  function renderParent(s) {
-    const md=s.maklumatDiri, y=s.yuran;
-
-    // Maklumat Diri (grid 3 kolum)
-    $('maklumatDiriBox').innerHTML = [
-      fld('Nama',md.nama), fld('Bantuan Pendidikan',md.bantuanPend||'TIADA'),
-      fld('No. KP',md.noKp), fld('No. Maktab',md.noMaktab),
-      fld('No. Akaun',md.noAkaun), fld('Kategori',md.kategori||'-'),
-      fld('Tarikh Daftar',md.tarikhDaftar), fld('Tingkatan',s.tingkatan),
-      fld('Kelas',md.kelas), fld('Guru Homeroom',md.guru),
-      fld('Kadar Yuran Wang Caruman 2026', RM(y.kadarCaruman2026))
-    ].join('');
-
-    // Jadual Tunggakan — ekstrak TAHUN SAHAJA (4 digit) dari label header sheet
-    const getTahun = lab => { const m=(lab||'').match(/\d{4}/); return m?m[0]:lab||''; };
-    const labCR = s.labelTahunCaruman.map(getTahun);
-    const labYR = s.labelTahunYuran.map(getTahun);
-
-    const thTahun = labCR.map(l=>`<th>${esc(l)}</th>`).join('');
-    const tdCR = y.tgrCaruman.map(v=>`<td>${RM(v)}</td>`).join('');
-    const tdYR = y.tgrYuran.map(v=>`<td>${RM(v)}</td>`).join('');
-
-    $('jadualTunggakan').innerHTML = `
-      <thead>
-        <tr>
-          <th rowspan="2" style="min-width:130px">Jenis Yuran</th>
-          <th colspan="${labCR.length}">Tunggakan Bayaran Untuk Tahun Berikut (RM)</th>
-          <th rowspan="2">Jumlah Tunggakan (RM)</th>
-        </tr>
-        <tr>${thTahun}</tr>
-      </thead>
-      <tbody>
-        <tr><td>Wang Caruman</td>${tdCR}<td class="jumlah">${RM(y.jmlTgrCaruman)}</td></tr>
-        <tr><td>Pendaftaran</td>${tdYR}<td class="jumlah">${RM(y.jmlTgrYuran)}</td></tr>
-      </tbody>`;
-  }
-
-  function fld(label, value) {
-    return `<div><div class="field-label">${esc(label)}</div><div class="field-value">${esc(value)||'-'}</div></div>`;
-  }
-
-  // ---- ADMIN: JADUAL PELAJAR ----
-  function onSessionError(err) {
-    const m = (err && err.message) || String(err);
-    if (m.indexOf('Sesi tamat') > -1) { alert('Sesi anda telah tamat. Sila log masuk semula.'); location.reload(); return true; }
-    return false;
-  }
-
-  function loadAllStudents() {
-    $('tableWrap').innerHTML='<div class="loader">Memuatkan data...</div>';
-    selected.clear();
-    const f=$('tingkatanFilter').value;
-    gs('getAllStudents', cToken, f)
-      .then(list => { allStudents=list; fillDropdowns(); renderTable(); })
-      .catch(err => { if (onSessionError(err)) return; $('tableWrap').innerHTML='<div class="loader">Ralat: '+esc(err.message)+'</div>'; });
-  }
-
-  // Isi senarai Kelas & Guru dari data yang dimuatkan (kekalkan pilihan semasa jika masih sah)
-  function fillDropdowns() {
-    const fill = (id, allLabel, values) => {
-      const el = $(id), cur = el.value;
-      const uniq = Array.from(new Set(values.map(v => String(v||'').trim()).filter(Boolean))).sort((a,b)=>a.localeCompare(b,'ms'));
-      el.innerHTML = '<option value="">'+allLabel+'</option>' + uniq.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');
-      if (uniq.indexOf(cur) > -1) el.value = cur;
-    };
-    fill('kelasFilter', 'Semua Kelas', allStudents.map(s => s.maklumatDiri.kelas));
-    fill('guruFilter',  'Semua Guru',  allStudents.map(s => s.maklumatDiri.guru));
-  }
-
-  function resetFilters() {
-    $('kelasFilter').value=''; $('guruFilter').value=''; $('statusFilter').value='ada';
-    $('jenisFilter').value=''; $('minFilter').value=''; $('sortFilter').value='kelas'; $('searchInput').value='';
-    renderTable();
-  }
-
-  function getFiltered() {
-    const q      = ($('searchInput').value||'').trim().toUpperCase();
-    const kelas  = $('kelasFilter').value, guru = $('guruFilter').value;
-    const status = $('statusFilter').value, jenis = $('jenisFilter').value;
-    const min    = parseFloat($('minFilter').value) || 0;
-    const sort   = $('sortFilter').value;
-
-    const rows = allStudents.filter(s => {
-      const md=s.maklumatDiri, y=s.yuran, total=tgk(s);
-      if (q && ![md.nama, md.noMaktab, md.noKp].join(' ').toUpperCase().includes(q)) return false;
-      if (kelas && String(md.kelas||'').trim() !== kelas) return false;
-      if (guru  && String(md.guru||'').trim()  !== guru)  return false;
-      if (status==='ada'   && !(total > 0)) return false;
-      if (status==='tiada' && total > 0)    return false;
-      if (jenis==='caruman' && !(y.jmlTgrCaruman > 0)) return false;
-      if (jenis==='yuran'   && !(y.jmlTgrYuran   > 0)) return false;
-      if (jenis==='kedua'   && !(y.jmlTgrCaruman > 0 && y.jmlTgrYuran > 0)) return false;
-      if (min && total < min) return false;
-      return true;
-    });
-
-    const byNama = (a,b) => String(a.maklumatDiri.nama||'').localeCompare(String(b.maklumatDiri.nama||''),'ms');
-    const byKelas = (a,b) => String(a.tingkatan).localeCompare(String(b.tingkatan)) ||
-                             String(a.maklumatDiri.kelas||'').localeCompare(String(b.maklumatDiri.kelas||''),'ms') || byNama(a,b);
-    if (sort==='nama') rows.sort(byNama);
-    else if (sort==='tertinggi') rows.sort((a,b) => tgk(b)-tgk(a) || byNama(a,b));
-    else rows.sort(byKelas);
-    return rows;
-  }
-
-  let visibleRows = [];
-
-  function renderTable() {
-    visibleRows = getFiltered();
-    const allChecked = visibleRows.length > 0 && visibleRows.every(s => selected.has(keyOf(s)));
-    let html = `<div class="table-scroll"><table><tr>
-      <th style="width:34px"><input type="checkbox" class="chk" ${allChecked?'checked':''} onchange="selectVisible(this.checked)" title="Pilih semua dipaparkan"></th>
-      <th>Nama</th><th>Tingkatan</th><th>Kelas</th><th>No. Maktab</th>
-      <th class="num">Tgk. Caruman</th><th class="num">Tgk. Pendaftaran</th><th class="num">Jumlah Tunggakan</th>
-      <th class="num">Baki 2026</th><th></th></tr>`;
-    visibleRows.forEach(s => {
-      const y=s.yuran, st=getStatusBaki(y.baki), k=keyOf(s), on=selected.has(k);
-      html += `<tr class="${on?'row-selected':''}">
-        <td><input type="checkbox" class="chk" data-k="${esc(k)}" ${on?'checked':''} onchange="toggleRow(this.dataset.k,this.checked)"></td>
-        <td>${esc(s.maklumatDiri.nama)}</td><td>${esc(s.tingkatan)}</td>
-        <td>${esc(s.maklumatDiri.kelas)}</td><td>${esc(s.maklumatDiri.noMaktab)}</td>
-        <td class="num">${RM(y.jmlTgrCaruman)}</td><td class="num">${RM(y.jmlTgrYuran)}</td>
-        <td class="num"><b>${RM(tgk(s))}</b></td>
-        <td class="num"><span class="cell-baki ${st.key}">${RM(y.baki)}</span></td>
-        <td style="white-space:nowrap">
-          <button class="link-btn" data-k="${esc(k)}" onclick="openModalByKey(this.dataset.k)">Rekod</button>
-          &nbsp;|&nbsp;
-          <button class="link-btn" data-k="${esc(k)}" onclick="downloadStatementByKey(this.dataset.k,this)">PDF</button>
-        </td></tr>`;
-    });
-    html += '</table></div>';
-    if (!visibleRows.length) html = '<div class="loader">Tiada pelajar sepadan dengan penapis.</div>';
-    $('tableWrap').innerHTML = html;
-    updateCounts();
-  }
-
-  function updateCounts() {
-    const owing = visibleRows.filter(s => tgk(s) > 0).length;
-    $('countInfo').innerHTML = 'Dipaparkan: <b>'+visibleRows.length+'</b> pelajar ('+owing+' ada tunggakan) &nbsp;|&nbsp; Dipilih: <b>'+selected.size+'</b>';
-    $('btnBulk').textContent = '🖨 Cetak Surat Terpilih ('+selected.size+')';
-    $('btnBulk').disabled = selected.size === 0;
-  }
-
-  // ---- PILIHAN ----
-  function toggleRow(k, on) { if (on) selected.add(k); else selected.delete(k); renderTable(); }
-  function selectVisible(on) { visibleRows.forEach(s => on ? selected.add(keyOf(s)) : selected.delete(keyOf(s))); renderTable(); }
-  function selectVisibleOwing() { visibleRows.forEach(s => { if (tgk(s) > 0) selected.add(keyOf(s)); }); renderTable(); }
-  function clearSelection() { selected.clear(); renderTable(); }
-  function findByKey(k) { return allStudents.find(s => keyOf(s) === k); }
-  function openModalByKey(k) { const s = findByKey(k); if (s) openModal(s.sheetName, s.rowIndex); }
-  function downloadStatementByKey(k, btn) { const s = findByKey(k); if (s) downloadStatement(s.sheetName, s.rowIndex, btn); }
-
-  // ---- CETAK SURAT BERKELOMPOK ----
   function saveBase64Pdf(b64, filename) {
     const bytes=atob(b64), arr=new Uint8Array(bytes.length);
     for (let i=0;i<bytes.length;i++) arr[i]=bytes.charCodeAt(i);
@@ -436,117 +92,81 @@
     setTimeout(() => URL.revokeObjectURL(link.href), 4000);
   }
 
-  async function printSelected() {
-    const chosen = allStudents.filter(s => selected.has(keyOf(s)));
-    if (!chosen.length) { alert('Sila pilih sekurang-kurangnya seorang pelajar.'); return; }
-    const noOwe = chosen.filter(s => tgk(s) <= 0).length;
-    let msg = 'Jana '+chosen.length+' surat notis tunggakan (satu helaian setiap pelajar)?';
-    if (noOwe) msg += '\n\nAmaran: '+noOwe+' pelajar yang dipilih TIADA tunggakan.';
-    if (chosen.length > BULK_CHUNK) msg += '\n\nSurat akan dibahagi kepada beberapa fail PDF (kira-kira '+BULK_CHUNK+' helaian setiap fail).';
-    if (!confirm(msg)) return;
-
-    // Susun mengikut tingkatan, kelas, nama supaya mudah diagihkan kepada guru homeroom
-    chosen.sort((a,b) => String(a.tingkatan).localeCompare(String(b.tingkatan)) ||
-      String(a.maklumatDiri.kelas||'').localeCompare(String(b.maklumatDiri.kelas||''),'ms') ||
-      String(a.maklumatDiri.nama||'').localeCompare(String(b.maklumatDiri.nama||''),'ms'));
-
-    const label0 = ($('tingkatanFilter').value || 'Semua') + ($('kelasFilter').value ? '_'+$('kelasFilter').value : '');
-    const btn = $('btnBulk'), prog = $('bulkProgress');
-    btn.disabled = true; prog.classList.add('show');
-
-    const queue = [];
-    for (let i = 0; i < chosen.length; i += BULK_CHUNK) queue.push(chosen.slice(i, i + BULK_CHUNK));
-    let done = 0, fileNo = 0, skippedAll = [], failed = [];
-    try {
-      while (queue.length) {
-        const slice = queue.shift();
-        prog.textContent = 'Menjana PDF: '+done+' / '+chosen.length+' surat siap (fail seterusnya '+slice.length+' surat)... Sila jangan tutup halaman.';
-        const items = slice.map(s => ({ sheetName:s.sheetName, rowIndex:s.rowIndex, noMaktab:s.maklumatDiri.noMaktab }));
-        const label = label0 + '_bahagian' + (fileNo + 1);
-        const res = await gs('generateBulkNoticePDF', cToken, items, label);
-        if (res.success) {
-          fileNo++;
-          saveBase64Pdf(res.base64, res.filename);
-          done += res.count;
-          if (res.skipped && res.skipped.length) skippedAll = skippedAll.concat(res.skipped);
-        } else if (/Conversion|Ralat PDF/i.test(res.message||'') && slice.length > 1) {
-          // Penukaran gagal (biasanya terlalu besar): bahagi dua dan cuba semula
-          const mid = Math.ceil(slice.length / 2);
-          queue.unshift(slice.slice(0, mid), slice.slice(mid));
-        } else {
-          slice.forEach(s => failed.push(s.maklumatDiri.nama + ' ('+s.maklumatDiri.noMaktab+')'));
-          console.warn(res.message);
-        }
-      }
-      let out = 'Selesai: '+done+' surat dijana dalam '+fileNo+' fail PDF.';
-      if (skippedAll.length) out += ' Dilangkau (data berubah, sila muat semula): '+skippedAll.join(', ')+'.';
-      if (failed.length) out += ' GAGAL dijana: '+failed.join('; ')+'.';
-      prog.textContent = out;
-    } catch (err) {
-      if (!onSessionError(err)) { prog.textContent = ''; prog.classList.remove('show'); alert('Ralat: '+err.message); }
-    } finally {
-      updateCounts();
-    }
+  function switchTab(tab) {
+    $('tabParent').classList.toggle('active', tab==='parent');
+    $('tabAdmin').classList.toggle('active', tab==='admin');
+    $('parentLoginForm').classList.toggle('hidden', tab!=='parent');
+    $('adminLoginForm').classList.toggle('hidden', tab!=='admin');
+    $('loginMsg').style.display='none';
   }
 
-  // ---- MODAL BAYARAN ----
-  function openModal(sheetName, rowIndex) {
-    modalSheetName=sheetName; modalRowIndex=rowIndex;
-    modalStudent=allStudents.find(x=>x.sheetName===sheetName&&x.rowIndex===rowIndex);
-    if (!modalStudent) return;
-    $('modalStudentName').textContent=modalStudent.maklumatDiri.nama+' ('+modalStudent.maklumatDiri.noMaktab+')';
-    $('jumlahBayaran').value=''; $('catatanBayaran').value='';
-    $('modalMsg').style.display='none';
-    $('jenisBayaran').value='CARUMAN_2026';
-    refreshTahunOpt();
-    $('paymentModal').classList.add('show');
-  }
-  function closeModal() { $('paymentModal').classList.remove('show'); }
+  // Senarai tingkatan (termasuk arkib "Tamat F5 2026") untuk ibu bapa
+  gs('getTabListPublic').then(list => {
+    $('tingkatanSelect').innerHTML = '<option value="">-- Sila Pilih Tingkatan --</option>' + list.map(t => `<option value="${esc(t.key)}">${esc(t.label)}</option>`).join('');
+  }).catch(() => { $('tingkatanSelect').innerHTML = '<option value="">Gagal memuatkan senarai</option>'; });
 
-  function refreshTahunOpt() {
-    const jenis=$('jenisBayaran').value;
-    const wrap=$('tahunWrap');
-    if (jenis==='CARUMAN_2026') { wrap.classList.add('hidden'); return; }
-    wrap.classList.remove('hidden');
-    const labs = jenis==='TGR_YURAN' ? (modalStudent||{}).labelTahunYuran : (modalStudent||{}).labelTahunCaruman;
-    $('tahunTunggakan').innerHTML=(labs||[]).map((l,i)=>`<option value="${i}">${esc(l)||'Tahun '+(i+1)}</option>`).join('');
+  // ---- LOGIN IBU BAPA ----
+  function doLoginParent() {
+    const val = $('idInput').value.trim(), tab = $('tingkatanSelect').value;
+    if (!tab) { showMsg('loginMsg','Sila pilih tingkatan dahulu.','error'); return; }
+    if (!val) { showMsg('loginMsg','Sila masukkan No. Maktab.','error'); return; }
+    const btn = document.querySelector('#parentLoginForm button');
+    btn.textContent='Sedang mencari...'; btn.disabled=true; $('loginMsg').style.display='none';
+    gs('loginParent', tab, val).then(res => {
+      btn.textContent='Semak Status Yuran'; btn.disabled=false;
+      if (res.success) { cParentToken=res.token; renderParent(res.student); show('parentDashboard'); hide('loginScreen'); }
+      else showMsg('loginMsg', res.message, 'error');
+    }).catch(err => { btn.textContent='Semak Status Yuran'; btn.disabled=false; showMsg('loginMsg','Ralat: '+err.message,'error'); });
   }
 
-  function submitPayment() {
-    const jenis=$('jenisBayaran').value;
-    const tahunIdx=parseInt($('tahunTunggakan').value||'0');
-    const jumlah=$('jumlahBayaran').value;
-    const catatan=$('catatanBayaran').value;
-    if (!jumlah||Number(jumlah)<=0) { showMsg('modalMsg','Sila masukkan jumlah bayaran yang sah.','error'); return; }
-    google.script.run
-      .withSuccessHandler(res=>{
-        if (res.success) {
-          const idx=allStudents.findIndex(x=>x.sheetName===modalSheetName&&x.rowIndex===modalRowIndex);
-          if (idx>-1) allStudents[idx]=res.student;
-          renderTable(); closeModal();
-        } else showMsg('modalMsg',res.message,'error');
-      })
-      .withFailureHandler(err=>{ if (!onSessionError(err)) showMsg('modalMsg','Ralat: '+err.message,'error'); })
-      .rekodBayaran(cToken, modalSheetName, modalRowIndex, jenis, tahunIdx, jumlah, catatan);
+  // ---- LOGIN KAKITANGAN ----
+  function doLoginAdmin() {
+    const u=$('adminUser').value.trim(), p=$('adminPass').value;
+    if (!u||!p) { showMsg('loginMsg','Sila lengkapkan username & kata laluan.','error'); return; }
+    gs('loginAdmin', u, p).then(res => {
+      if (res.success) { cToken=res.token; cAdmin=res.admin; hide('loginScreen'); initAdmin(); }
+      else showMsg('loginMsg', res.message, 'error');
+    }).catch(err => showMsg('loginMsg','Ralat: '+err.message,'error'));
+  }
+  function logout() { if (cToken) gs('logout', cToken).catch(()=>{}); setTimeout(() => location.reload(), 80); }
+
+  // ---- RENDER IBU BAPA ----
+  function fld(label, value) { return `<div><div class="field-label">${esc(label)}</div><div class="field-value">${esc(value)||'-'}</div></div>`; }
+  function renderParent(s) {
+    const md=s.maklumatDiri, y=s.yuran;
+    $('maklumatDiriBox').innerHTML = [
+      fld('Nama',md.nama), fld('Bantuan Pendidikan',md.bantuanPend||'TIADA'),
+      fld('No. KP',md.noKp), fld('No. Maktab',md.noMaktab),
+      fld('No. Akaun',md.noAkaun), fld('Kategori',md.kategori||'-'),
+      fld('Tarikh Daftar',md.tarikhDaftar), fld('Tingkatan',s.aktif ? s.tingkatan : s.tabLabel),
+      fld('Kelas',md.kelas), fld('Guru Homeroom',md.guru),
+      fld('Kadar Caruman Sebulan', RM(y.kadarCaruman))
+    ].join('');
+    const getTahun = lab => { const m=String(lab||'').match(/\d{4}/); return m?m[0]:String(lab||''); };
+    const labCR = s.labelTahunCaruman.map(getTahun);
+    $('jadualTunggakan').innerHTML = `
+      <thead>
+        <tr><th rowspan="2" style="min-width:130px">Jenis Yuran</th>
+            <th colspan="${labCR.length}">Tunggakan Bayaran Untuk Tahun Berikut (RM)</th>
+            <th rowspan="2">Jumlah Tunggakan (RM)</th></tr>
+        <tr>${labCR.map(l=>`<th>${esc(l)}</th>`).join('')}</tr>
+      </thead>
+      <tbody>
+        <tr><td>Wang Caruman</td>${y.tgrCaruman.map(v=>`<td>${RM(v)}</td>`).join('')}<td class="jumlah">${RM(y.jmlTgrCaruman)}</td></tr>
+        <tr><td>Pendaftaran</td>${y.tgrYuran.map(v=>`<td>${RM(v)}</td>`).join('')}<td class="jumlah">${RM(y.jmlTgrYuran)}</td></tr>
+      </tbody>`;
   }
 
-  // ---- JANA PDF ----
-  function downloadStatement(sheetName, rowIndex, btnEl) {
-    if (!sheetName||!rowIndex) { alert('Rekod tidak sah.'); return; }
+  // ---- PDF tunggal: ibu bapa (token ibu bapa) atau staf (tab + no. maktab) ----
+  function downloadStatement(tab, noMaktab, btnEl) {
     const orig=btnEl?btnEl.textContent:'';
     if (btnEl) { btnEl.textContent='Jana PDF...'; btnEl.disabled=true; }
-    google.script.run
-      .withSuccessHandler(res=>{
-        if (btnEl) { btnEl.textContent=orig; btnEl.disabled=false; }
-        if (!res.success) { alert(res.message); return; }
-        const bytes=atob(res.base64), arr=new Uint8Array(bytes.length);
-        for (let i=0;i<bytes.length;i++) arr[i]=bytes.charCodeAt(i);
-        const link=document.createElement('a');
-        link.href=URL.createObjectURL(new Blob([arr],{type:'application/pdf'}));
-        link.download=res.filename; document.body.appendChild(link); link.click(); document.body.removeChild(link);
-      })
-      .withFailureHandler(err=>{ if(btnEl){btnEl.textContent=orig;btnEl.disabled=false;} alert('Ralat: '+err.message); })
-      .generateStatementPDF(sheetName, rowIndex);
+    const token = cToken || cParentToken;
+    gs('generateStatementPDF', token, tab || '', noMaktab || '').then(res => {
+      if (btnEl) { btnEl.textContent=orig; btnEl.disabled=false; }
+      if (!res.success) { alert(res.message); return; }
+      saveBase64Pdf(res.base64, res.filename);
+    }).catch(err => { if(btnEl){btnEl.textContent=orig;btnEl.disabled=false;} alert('Ralat: '+err.message); });
   }
 </script>
 </body>
