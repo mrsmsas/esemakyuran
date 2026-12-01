@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <?!= include('Stylesheet'); ?>
+</head>
+<body>
+
+<!-- ===== SKRIN LOGIN ===== -->
+<div id="loginScreen" class="login-wrap">
+  <div class="login-box">
+    <div style="text-align:center;margin-bottom:18px">
+      <img src="https://upload.wikimedia.org/wikipedia/commons/d/df/Logo_MRSM.png?_=20220825182241"
+           alt="Logo MRSM" style="height:78px;display:block;margin:0 auto 10px">
+      <div style="font-size:26px;font-weight:800;color:var(--navy);letter-spacing:1px">eYuran</div>
+      <div style="font-size:13px;font-weight:700;color:var(--text);margin-top:3px">MRSM SULTAN AZLAN SHAH</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:2px">Sistem Semakan Status Yuran</div>
+    </div>
+
+    <div class="tabs">
+      <div class="tab-btn active" id="tabParent" onclick="switchTab('parent')">Ibu Bapa</div>
+      <div class="tab-btn" id="tabAdmin" onclick="switchTab('admin')">Admin / Kakitangan</div>
+    </div>
+
+    <div id="loginMsg" class="msg"></div>
+
+    <!-- Borang Ibu Bapa -->
+    <div id="parentLoginForm">
+      <div class="field-label">Pilih Tingkatan</div>
+      <select id="tingkatanSelect">
+        <option value="">-- Sila Pilih Tingkatan --</option>
+        <option value="F1">Tingkatan 1</option>
+       <option value="F2">Tingkatan 2</option>
+        <option value="F3">Tingkatan 3</option>
+        <option value="F4">Tingkatan 4</option>
+        <option value="F5">Tingkatan 5</option>
+      </select>
+      <div class="field-label">No. Maktab</div>
+      <input type="text" id="idInput" placeholder="Cth: AK221162">
+      <button class="btn btn-primary" style="width:100%" onclick="doLoginParent()">Semak Status Yuran</button>
+    </div>
+
+    <!-- Borang Admin -->
+    <div id="adminLoginForm" class="hidden">
+      <div class="field-label">Username</div>
+      <input type="text" id="adminUser" placeholder="Username admin">
+      <div class="field-label">Kata Laluan</div>
+      <input type="password" id="adminPass" placeholder="Kata laluan">
+      <button class="btn btn-primary" style="width:100%" onclick="doLoginAdmin()">Log Masuk Admin</button>
+    </div>
+
+    <div style="text-align:center;margin-top:20px;font-size:10px;color:var(--muted)">
+      Unit Pembangunan Pelajar &amp; Unit ICT MRSM SAS 2026
+    </div>
+  </div>
+</div>
+
+<!-- ===== DASHBOARD IBU BAPA ===== -->
+<div id="parentDashboard" class="hidden">
+  <div class="header-bar">
+    <div>
+      <div style="font-size:20px;font-weight:800;letter-spacing:0.5px">eYuran</div>
+      <div class="sub">MRSM Sultan Azlan Shah — Sistem Semakan Status Yuran</div>
+    </div>
+    <button class="btn btn-outline" style="color:white;border-color:rgba(255,255,255,0.6)" onclick="logout()">Log Keluar</button>
+  </div>
+
+  <div class="container">
+
+    <!-- KAD A: MAKLUMAT DIRI -->
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+        <h2 style="border:none;margin:0;padding:0">Maklumat Diri Pelajar</h2>
+        <button class="btn btn-gold" onclick="downloadStatement(cSheetName, cRowIndex, this)">📄 Jana Notis PDF</button>
+      </div>
+      <div class="grid-3" id="maklumatDiriBox" style="margin-top:14px"></div>
+    </div>
+
+    <!-- KAD C: JADUAL TUNGGAKAN -->
+    <div class="card">
+      <h2>Ringkasan Tunggakan Bayaran</h2>
+      <div style="overflow-x:auto">
+        <table id="jadualTunggakan" class="tbl-tunggakan"></table>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ===== DASHBOARD ADMIN ===== -->
+<div id="adminDashboard" class="hidden">
+  <div class="header-bar">
+    <div>
+      <div style="font-size:18px;font-weight:700">eYuran — Panel Admin</div>
+      <div class="sub" id="adminNamaLabel">MRSM Sultan Azlan Shah</div>
+    </div>
+    <button class="btn btn-outline" style="color:white;border-color:rgba(255,255,255,0.6)" onclick="logout()">Log Keluar</button>
+  </div>
+  <div class="container">
+    <div class="card">
+      <div class="search-bar">
+        <select id="tingkatanFilter" onchange="loadAllStudents()">
+          <option value="">Semua Tingkatan</option>
+          <option value="F1">Tingkatan 1</option>
+          <option value="F2">Tingkatan 2</option>
+          <option value="F3">Tingkatan 3</option>
+          <option value="F4">Tingkatan 4</option>
+          <option value="F5">Tingkatan 5</option>
+        </select>
+        <input type="text" id="searchInput" placeholder="Cari nama / no. maktab / kelas..." oninput="renderTable()">
+        <button class="btn btn-gold" onclick="loadAllStudents()">↺ Muat Semula</button>
+      </div>
+      <div id="tableWrap"><div class="loader">Memuatkan data...</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MODAL REKOD BAYARAN ===== -->
+<div id="paymentModal" class="modal-overlay">
+  <div class="modal-box">
+    <h2 style="margin-top:0;color:var(--navy)">Rekod Bayaran</h2>
+    <div id="modalStudentName" style="font-weight:700;margin-bottom:12px;font-size:13px"></div>
+    <div class="field-label">Jenis Bayaran</div>
+    <select id="jenisBayaran" onchange="refreshTahunOpt()">
+      <option value="CARUMAN_2026">Bayaran Wang Caruman 2026</option>
+      <option value="TGR_YURAN">Bayaran Tunggakan Yuran Pendaftaran</option>
+      <option value="TGR_CARUMAN">Bayaran Tunggakan Wang Caruman</option>
+    </select>
+    <div id="tahunWrap">
+      <div class="field-label">Pilih Tempoh</div>
+      <select id="tahunTunggakan"></select>
+    </div>
+    <div class="field-label">Jumlah Bayaran (RM)</div>
+    <input type="number" id="jumlahBayaran" placeholder="0.00" step="0.01">
+    <div class="field-label">Catatan (pilihan)</div>
+    <input type="text" id="catatanBayaran" placeholder="Cth: Bayaran tunai / resit no...">
+    <div id="modalMsg" class="msg"></div>
+    <div style="display:flex;gap:10px;margin-top:12px">
+      <button class="btn btn-outline" style="flex:1" onclick="closeModal()">Batal</button>
+      <button class="btn btn-primary" style="flex:1" onclick="submitPayment()">Simpan Bayaran</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ---- STATE ----
+  let cAdmin = null, allStudents = [], cSheetName = null, cRowIndex = null;
+  let modalSheetName = null, modalRowIndex = null, modalStudent = null;
+
+  // ---- UTILS ----
+  const RM = v => 'RM ' + Number(v||0).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const $ = id => document.getElementById(id);
+  const show = id => $(id).classList.remove('hidden');
+  const hide = id => $(id).classList.add('hidden');
+  function showMsg(id, txt, type) { const e=$(id); e.textContent=txt; e.className='msg '+type; e.style.display='block'; }
+
+  function getStatusBaki(baki) {
+    baki = Number(baki||0);
+    if (baki<0) return { text:'LEBIHAN BAYARAN', cls:'badge-lebihan', key:'status-lebihan' };
+    if (baki===0) return { text:'TIADA TUNGGAKAN', cls:'badge-ok', key:'status-ok' };
+    return { text:'ADA TUNGGAKAN', cls:'badge-owe', key:'status-owe' };
+  }
+
+  // ---- TAB LOGIN ----
+  function switchTab(tab) {
+    $('tabParent').classList.toggle('active', tab==='parent');
+    $('tabAdmin').classList.toggle('active', tab==='admin');
+    $('parentLoginForm').classList.toggle('hidden', tab!=='parent');
+    $('adminLoginForm').classList.toggle('hidden', tab!=='admin');
+    $('loginMsg').style.display='none';
+  }
+
+  // ---- LOGIN IBU BAPA ----
+  function doLoginParent() {
+    const val  = $('idInput').value.trim();
+    const shet = $('tingkatanSelect').value;
+    if (!shet) { showMsg('loginMsg','Sila pilih tingkatan dahulu.','error'); return; }
+    if (!val)  { showMsg('loginMsg','Sila masukkan No. Maktab.','error'); return; }
+    const btn = document.querySelector('#parentLoginForm button');
+    btn.textContent='Sedang mencari...'; btn.disabled=true;
+    $('loginMsg').style.display='none';
+    google.script.run
+      .withSuccessHandler(res => {
+        btn.textContent='Semak Status Yuran'; btn.disabled=false;
+        if (res.success) { cSheetName=res.student.sheetName; cRowIndex=res.student.rowIndex; renderParent(res.student); show('parentDashboard'); hide('loginScreen'); }
+        else showMsg('loginMsg', res.message, 'error');
+      })
+      .withFailureHandler(err => { btn.textContent='Semak Status Yuran'; btn.disabled=false; showMsg('loginMsg','Ralat: '+err.message,'error'); })
+      .loginParent(shet, val);
+  }
+
+  // ---- LOGIN ADMIN ----
+  function doLoginAdmin() {
+    const u=$('adminUser').value.trim(), p=$('adminPass').value;
+    if (!u||!p) { showMsg('loginMsg','Sila lengkapkan username & kata laluan.','error'); return; }
+    google.script.run
+      .withSuccessHandler(res => {
+        if (res.success) { cAdmin=res.admin; $('adminNamaLabel').textContent='MRSM Sultan Azlan Shah — '+res.admin.nama; show('adminDashboard'); hide('loginScreen'); loadAllStudents(); }
+        else showMsg('loginMsg', res.message, 'error');
+      })
+      .withFailureHandler(err => showMsg('loginMsg','Ralat: '+err.message,'error'))
+      .loginAdmin(u, p);
+  }
+  function logout() { location.reload(); }
+
+  // ---- RENDER DASHBOARD IBU BAPA ----
+  function renderParent(s) {
+    const md=s.maklumatDiri, y=s.yuran;
+
+    // Maklumat Diri (grid 3 kolum)
+    $('maklumatDiriBox').innerHTML = [
+      fld('Nama',md.nama), fld('Bantuan Pendidikan',md.bantuanPend||'TIADA'),
+      fld('No. KP',md.noKp), fld('No. Maktab',md.noMaktab),
+      fld('No. Akaun',md.noAkaun), fld('Kategori',md.kategori||'-'),
+      fld('Tarikh Daftar',md.tarikhDaftar), fld('Tingkatan',s.tingkatan),
+      fld('Kelas',md.kelas), fld('Guru Homeroom',md.guru),
+      fld('Kadar Yuran Wang Caruman 2026', RM(y.kadarCaruman2026))
+    ].join('');
+
+    // Jadual Tunggakan — ekstrak TAHUN SAHAJA (4 digit) dari label header sheet
+    const getTahun = lab => { const m=(lab||'').match(/\d{4}/); return m?m[0]:lab||''; };
+    const labCR = s.labelTahunCaruman.map(getTahun);
+    const labYR = s.labelTahunYuran.map(getTahun);
+
+    const thTahun = labCR.map(l=>`<th>${l}</th>`).join('');
+    const tdCR = y.tgrCaruman.map(v=>`<td>${RM(v)}</td>`).join('');
+    const tdYR = y.tgrYuran.map(v=>`<td>${RM(v)}</td>`).join('');
+
+    $('jadualTunggakan').innerHTML = `
+      <thead>
+        <tr>
+          <th rowspan="2" style="min-width:130px">Jenis Yuran</th>
+          <th colspan="${labCR.length}">Tunggakan Bayaran Untuk Tahun Berikut (RM)</th>
+          <th rowspan="2">Jumlah Tunggakan (RM)</th>
+        </tr>
+        <tr>${thTahun}</tr>
+      </thead>
+      <tbody>
+        <tr><td>Wang Caruman</td>${tdCR}<td class="jumlah">${RM(y.jmlTgrCaruman)}</td></tr>
+        <tr><td>Pendaftaran</td>${tdYR}<td class="jumlah">${RM(y.jmlTgrYuran)}</td></tr>
+      </tbody>`;
+  }
+
+  function fld(label, value) {
+    return `<div><div class="field-label">${label}</div><div class="field-value">${value||'-'}</div></div>`;
+  }
+
+  // ---- ADMIN: JADUAL PELAJAR ----
+  function loadAllStudents() {
+    $('tableWrap').innerHTML='<div class="loader">Memuatkan data...</div>';
+    const f=$('tingkatanFilter').value;
+    google.script.run
+      .withSuccessHandler(list => { allStudents=list; renderTable(); })
+      .withFailureHandler(err => { $('tableWrap').innerHTML='<div class="loader">Ralat: '+err.message+'</div>'; })
+      .getAllStudents(f);
+  }
+
+  function renderTable() {
+    const q=($('searchInput').value||'').toUpperCase();
+    const rows=allStudents.filter(s=>!q||[s.maklumatDiri.nama,s.maklumatDiri.noMaktab,s.maklumatDiri.kelas].join(' ').toUpperCase().includes(q));
+    let html=`<table><tr>
+      <th>Nama</th><th>Tingkatan</th><th>No. Maktab</th><th>Kelas</th>
+      <th>Baki 2026</th><th>Tgk. Caruman</th><th>Tgk. Pendaftaran</th><th>Status</th><th></th></tr>`;
+    rows.forEach(s=>{
+      const y=s.yuran, st=getStatusBaki(y.baki);
+      html+=`<tr>
+        <td>${s.maklumatDiri.nama}</td><td>${s.tingkatan}</td>
+        <td>${s.maklumatDiri.noMaktab}</td><td>${s.maklumatDiri.kelas}</td>
+        <td><span class="cell-baki ${st.key}">${RM(y.baki)}</span></td>
+        <td>${RM(y.jmlTgrCaruman)}</td><td>${RM(y.jmlTgrYuran)}</td>
+        <td><span class="badge ${st.cls}">${st.text}</span></td>
+        <td style="white-space:nowrap">
+          <button class="link-btn" onclick="openModal('${s.sheetName}',${s.rowIndex})">Rekod</button>
+          &nbsp;|&nbsp;
+          <button class="link-btn" onclick="downloadStatement('${s.sheetName}',${s.rowIndex},this)">PDF</button>
+        </td></tr>`;
+    });
+    html+='</table>';
+    $('tableWrap').innerHTML=html;
+  }
+
+  // ---- MODAL BAYARAN ----
+  function openModal(sheetName, rowIndex) {
+    modalSheetName=sheetName; modalRowIndex=rowIndex;
+    modalStudent=allStudents.find(x=>x.sheetName===sheetName&&x.rowIndex===rowIndex);
+    $('modalStudentName').textContent=modalStudent.maklumatDiri.nama+' ('+modalStudent.maklumatDiri.noMaktab+')';
+    $('jumlahBayaran').value=''; $('catatanBayaran').value='';
+    $('modalMsg').style.display='none';
+    $('jenisBayaran').value='CARUMAN_2026';
+    refreshTahunOpt();
+    $('paymentModal').classList.add('show');
+  }
+  function closeModal() { $('paymentModal').classList.remove('show'); }
+
+  function refreshTahunOpt() {
+    const jenis=$('jenisBayaran').value;
+    const wrap=$('tahunWrap');
+    if (jenis==='CARUMAN_2026') { wrap.classList.add('hidden'); return; }
+    wrap.classList.remove('hidden');
+    const labs = jenis==='TGR_YURAN' ? (modalStudent||{}).labelTahunYuran : (modalStudent||{}).labelTahunCaruman;
+    $('tahunTunggakan').innerHTML=(labs||[]).map((l,i)=>`<option value="${i}">${l||'Tahun '+(i+1)}</option>`).join('');
+  }
+
+  function submitPayment() {
+    const jenis=$('jenisBayaran').value;
+    const tahunIdx=parseInt($('tahunTunggakan').value||'0');
+    const jumlah=$('jumlahBayaran').value;
+    const catatan=$('catatanBayaran').value;
+    if (!jumlah||Number(jumlah)<=0) { showMsg('modalMsg','Sila masukkan jumlah bayaran yang sah.','error'); return; }
+    google.script.run
+      .withSuccessHandler(res=>{
+        if (res.success) {
+          const idx=allStudents.findIndex(x=>x.sheetName===modalSheetName&&x.rowIndex===modalRowIndex);
+          if (idx>-1) allStudents[idx]=res.student;
+          renderTable(); closeModal();
+        } else showMsg('modalMsg',res.message,'error');
+      })
+      .withFailureHandler(err=>showMsg('modalMsg','Ralat: '+err.message,'error'))
+      .rekodBayaran(modalSheetName, modalRowIndex, jenis, tahunIdx, jumlah, catatan, cAdmin?cAdmin.nama:'Admin');
+  }
+
+  // ---- JANA PDF ----
+  function downloadStatement(sheetName, rowIndex, btnEl) {
+    if (!sheetName||!rowIndex) { alert('Rekod tidak sah.'); return; }
+    const orig=btnEl?btnEl.textContent:'';
+    if (btnEl) { btnEl.textContent='Jana PDF...'; btnEl.disabled=true; }
+    google.script.run
+      .withSuccessHandler(res=>{
+        if (btnEl) { btnEl.textContent=orig; btnEl.disabled=false; }
+        if (!res.success) { alert(res.message); return; }
+        const bytes=atob(res.base64), arr=new Uint8Array(bytes.length);
+        for (let i=0;i<bytes.length;i++) arr[i]=bytes.charCodeAt(i);
+        const link=document.createElement('a');
+        link.href=URL.createObjectURL(new Blob([arr],{type:'application/pdf'}));
+        link.download=res.filename; document.body.appendChild(link); link.click(); document.body.removeChild(link);
+      })
+      .withFailureHandler(err=>{ if(btnEl){btnEl.textContent=orig;btnEl.disabled=false;} alert('Ralat: '+err.message); })
+      .generateStatementPDF(sheetName, rowIndex);
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,474 @@
+/************************************************************
+ * eYuran — MRSM Sultan Azlan Shah
+ * Code.gs — Backend utama
+ ************************************************************/
+
+// ============ KONFIGURASI ============
+const SS_ID       = "10qOiqPFwkYkHk60zYb_wRv2Bo79HEEKz7iTGIcBf_1k";
+const SHEET_ADMIN = "Admin";
+const SHEET_LOG   = "Log Transaksi";
+
+const SHEET_TINGKATAN = {
+  F1: 'f1', F2: 'f2', F3: 'f3', F4: 'f4', F5: 'f5'
+};
+const SHEET_NAMES = Object.keys(SHEET_TINGKATAN);
+
+// ---- Letterhead PDF ----
+const LOGO_FILE_ID      = "1RJziSnp4Q7htfunUumpgFV0ofKL9e6Y3"; // Logo MRSM (kanan atas)
+const LOGO_JATA_FILE_ID = "1G-g26VFAdyItRQ-ZJXh5d_PBscj8KtFV"; // Jata Negara (kiri)
+const LOGO_MARA_FILE_ID = "P1NeEwsx_7EuwPG82ynbduzyi0BV33hT36"; // Logo MARA (kanan atas)
+const SCHOOL_NAME    = "MRSM SULTAN AZLAN SHAH";
+const SCHOOL_ADDRESS = "KM 13, Jalan Kuala Kangsar - Gerik, 33020 Kuala Kangsar, Perak";
+const SCHOOL_TEL     = "05-7524900";
+const SCHOOL_FAKS    = "05-7524901";
+const SCHOOL_WEB     = "www.mara.gov.my";
+const PENGETUA_NAMA  = "KHAIRIL AZRI BIN MOHD HABIBOLLAH";
+const PENGETUA_JAWATAN = "Pengetua\nMaktab Rendah Sains MARA\nSultan Azlan Shah";
+const EMEL_CARUMAN   = "caruman@mrsmsultanazlanshah.edu.my";
+const PIC_NAMA       = "Pn. Siti Zuraidah";
+const PIC_TEL        = "05-752 4900";
+
+// ---- Peta lajur tetap (A–Z) ----
+const COL = {
+  NAMA:1, BANTUAN:2, NO_KP:3, NO_MAKTAB:4, NO_AKAUN:5,
+  KATEGORI:6, TARIKH_DAFTAR:7, TINGKATAN_COL:8, KELAS:9, GURU:10,
+  YURAN_2026:11,                 // K
+  TYR_1:12, TYR_2:13, TYR_3:14, TYR_4:15, TYR_5:16,  // L–P (Tunggakan Yuran Pendaftaran per tahun)
+  JML_TGK_YUR:17,                // Q — Jumlah Tunggakan Yuran Pendaftaran
+  TCR_1:18, TCR_2:19, TCR_3:20, TCR_4:21, TCR_5:22,  // R–V (Tunggakan Caruman per tahun)
+  JML_CARUMAN_PATUT:23,          // W — Jumlah Bayaran Caruman (Jan-Nov) 2026
+  BAYARAN_2026:24,               // X
+  JML_TGK_CARUMAN:25,            // Y — Jumlah Tunggakan Caruman
+  BAKI:26                        // Z ✅
+};
+const LAST_COL = 26;
+const ROW_START = 2;
+
+// ============ ENTRY POINT ============
+function doGet(e) {
+  return HtmlService.createTemplateFromFile('Login')
+    .evaluate()
+    .setTitle('eYuran — MRSM Sultan Azlan Shah')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+function include(filename) {
+  return HtmlService.createHtmlOutputFromFile(filename).getContent();
+}
+
+// ============ AUTH: IBU BAPA ============
+function loginParent(sheetName, idInput) {
+  idInput = String(idInput || '').trim();
+  if (!idInput) return { success:false, message:'Sila masukkan No. Maktab.' };
+  if (!SHEET_TINGKATAN[sheetName]) return { success:false, message:'Sila pilih tingkatan yang sah.' };
+
+  try {
+    const ss    = SpreadsheetApp.openById(SS_ID);
+    const sheet = ss.getSheetByName(SHEET_TINGKATAN[sheetName]);
+    if (!sheet) return { success:false, message:'Tab "'+SHEET_TINGKATAN[sheetName]+'" tidak dijumpai.' };
+
+    // Baca header baris 1 untuk dapatkan label tahun lajur L–P dan R–V
+    const headers = sheet.getRange(1, 1, 1, LAST_COL).getValues()[0];
+
+    let rowIndex = findRowByCol(sheet, COL.NO_MAKTAB, idInput);
+    if (!rowIndex) rowIndex = findRowByCol(sheet, COL.NO_KP, idInput);
+    if (!rowIndex) return {
+      success:false,
+      message:'Maklumat tidak dijumpai dalam '+SHEET_TINGKATAN[sheetName]+'. Sila semak No. Maktab / Tingkatan.'
+    };
+
+    const row = sheet.getRange(rowIndex, 1, 1, LAST_COL).getValues()[0];
+    return { success:true, role:'parent', student: mapRow(row, rowIndex, sheetName, headers) };
+
+  } catch(err) {
+    return { success:false, message:'Ralat sistem: '+err.message };
+  }
+}
+
+// ============ AUTH: ADMIN ============
+function loginAdmin(username, password) {
+  username = String(username||'').trim();
+  const sheet = SpreadsheetApp.openById(SS_ID).getSheetByName(SHEET_ADMIN);
+  if (!sheet) return { success:false, message:'Tab "Admin" tidak dijumpai.' };
+  const data = sheet.getDataRange().getValues();
+  for (let i=1; i<data.length; i++) {
+    const r = data[i];
+    if (String(r[1]).trim()===username && String(r[2]).trim()===String(password).trim()) {
+      return { success:true, role:'admin', admin:{ nama:r[0], username:r[1], peranan:r[3]||'Admin' } };
+    }
+  }
+  return { success:false, message:'Username atau kata laluan salah.' };
+}
+
+// ============ HELPER CARIAN ============
+function findRowByCol(sheet, colIndex, value) {
+  const letter = colToLetter(colIndex);
+  const found  = sheet.getRange(letter+'2:'+letter)
+    .createTextFinder(value).matchEntireCell(true).matchCase(false).findNext();
+  return found ? found.getRow() : null;
+}
+function colToLetter(col) {
+  let l=''; while(col>0){ l=String.fromCharCode(65+(col-1)%26)+l; col=Math.floor((col-1)/26); } return l;
+}
+
+// ============ MAP DATA ============
+function mapRow(row, rowIndex, sheetName, headers) {
+  // Label tahun untuk lajur L–P (Tunggakan Yuran Pendaftaran) & R–V (Tunggakan Caruman)
+  const labTYR = [
+    headers[COL.TYR_1-1], headers[COL.TYR_2-1], headers[COL.TYR_3-1],
+    headers[COL.TYR_4-1], headers[COL.TYR_5-1]
+  ];
+  const labTCR = [
+    headers[COL.TCR_1-1], headers[COL.TCR_2-1], headers[COL.TCR_3-1],
+    headers[COL.TCR_4-1], headers[COL.TCR_5-1]
+  ];
+
+  return {
+    rowIndex, sheetName,
+    tingkatan: row[COL.TINGKATAN_COL-1] || SHEET_TINGKATAN[sheetName],
+    labelTahunYuran:  labTYR,   // e.g. ['2022','2023','2024','2025','2026']
+    labelTahunCaruman: labTCR,
+    maklumatDiri: {
+      nama:         row[COL.NAMA-1],
+      bantuanPend:  row[COL.BANTUAN-1],
+      noKp:         row[COL.NO_KP-1],
+      noMaktab:     row[COL.NO_MAKTAB-1],
+      noAkaun:      row[COL.NO_AKAUN-1],
+      kategori:     row[COL.KATEGORI-1],
+      tarikhDaftar: fmtTarikh(row[COL.TARIKH_DAFTAR-1]),
+      kelas:        row[COL.KELAS-1],
+      guru:         row[COL.GURU-1]
+    },
+    yuran: {
+      kadarCaruman2026: n(row[COL.YURAN_2026-1]),
+      // Tunggakan Yuran Pendaftaran per tahun (L–P)
+      tgrYuran: [
+        n(row[COL.TYR_1-1]), n(row[COL.TYR_2-1]), n(row[COL.TYR_3-1]),
+        n(row[COL.TYR_4-1]), n(row[COL.TYR_5-1])
+      ],
+      jmlTgrYuran: n(row[COL.JML_TGK_YUR-1]),     // Q
+      // Tunggakan Caruman per tahun (R–V)
+      tgrCaruman: [
+        n(row[COL.TCR_1-1]), n(row[COL.TCR_2-1]), n(row[COL.TCR_3-1]),
+        n(row[COL.TCR_4-1]), n(row[COL.TCR_5-1])
+      ],
+      jmlCarumanPatut: n(row[COL.JML_CARUMAN_PATUT-1]),  // W
+      bayaran2026:     n(row[COL.BAYARAN_2026-1]),        // X
+      jmlTgrCaruman:   n(row[COL.JML_TGK_CARUMAN-1]),    // Y
+      baki:            n(row[COL.BAKI-1])                 // Z ✅
+    }
+  };
+}
+function n(v)  { const f=parseFloat(v); return isNaN(f)?0:f; }
+function fmtTarikh(v) {
+  if (!v) return '';
+  try { return (v instanceof Date) ? Utilities.formatDate(v, Session.getScriptTimeZone(),'dd/MM/yyyy') : String(v); }
+  catch(e){ return String(v); }
+}
+
+// ============ ADMIN: SEMUA PELAJAR ============
+function getAllStudents(sheetFilter) {
+  const ss   = SpreadsheetApp.openById(SS_ID);
+  const keys = sheetFilter ? [sheetFilter] : SHEET_NAMES;
+  const list = [];
+  keys.forEach(key => {
+    const sheet = ss.getSheetByName(SHEET_TINGKATAN[key]);
+    if (!sheet) return;
+    const all     = sheet.getDataRange().getValues();
+    const headers = all[0];
+    for (let i=1; i<all.length; i++) {
+      if (!all[i][COL.NAMA-1]) continue;
+      list.push(mapRow(all[i], i+1, key, headers));
+    }
+  });
+  return list;
+}
+
+// ============ ADMIN: REKOD BAYARAN ============
+function rekodBayaran(sheetName, rowIndex, jenis, tahunIdx, jumlah, catatan, namaAdmin) {
+  jumlah = n(jumlah);
+  if (jumlah<=0) return { success:false, message:'Jumlah bayaran tidak sah.' };
+
+  const sheet = SpreadsheetApp.openById(SS_ID).getSheetByName(SHEET_TINGKATAN[sheetName]);
+  if (!sheet) return { success:false, message:'Tab tidak dijumpai.' };
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    if (jenis==='CARUMAN_2026') {
+      const semasa = n(sheet.getRange(rowIndex, COL.BAYARAN_2026).getValue());
+      const baru   = semasa + jumlah;
+      sheet.getRange(rowIndex, COL.BAYARAN_2026).setValue(baru);
+      const w = n(sheet.getRange(rowIndex, COL.JML_CARUMAN_PATUT).getValue());
+      sheet.getRange(rowIndex, COL.BAKI).setValue(w - baru);
+
+    } else if (jenis==='TGR_YURAN') {
+      // tahunIdx 0–4 → lajur TYR_1..TYR_5
+      const colTarget = [COL.TYR_1,COL.TYR_2,COL.TYR_3,COL.TYR_4,COL.TYR_5][tahunIdx];
+      const allCols   = [COL.TYR_1,COL.TYR_2,COL.TYR_3,COL.TYR_4,COL.TYR_5];
+      kurang(sheet, rowIndex, colTarget, COL.JML_TGK_YUR, allCols, jumlah);
+
+    } else if (jenis==='TGR_CARUMAN') {
+      const colTarget = [COL.TCR_1,COL.TCR_2,COL.TCR_3,COL.TCR_4,COL.TCR_5][tahunIdx];
+      const allCols   = [COL.TCR_1,COL.TCR_2,COL.TCR_3,COL.TCR_4,COL.TCR_5];
+      kurang(sheet, rowIndex, colTarget, COL.JML_TGK_CARUMAN, allCols, jumlah);
+
+    } else {
+      return { success:false, message:'Jenis bayaran tidak dikenali.' };
+    }
+
+    logBayaran(sheet.getRange(rowIndex,COL.NAMA).getValue(),
+      sheet.getRange(rowIndex,COL.NO_MAKTAB).getValue(),
+      SHEET_TINGKATAN[sheetName], jenis, tahunIdx, jumlah, catatan, namaAdmin);
+
+    const headers = sheet.getRange(1,1,1,LAST_COL).getValues()[0];
+    const rowBaru = sheet.getRange(rowIndex,1,1,LAST_COL).getValues()[0];
+    return { success:true, message:'Bayaran berjaya direkod.', student: mapRow(rowBaru, rowIndex, sheetName, headers) };
+
+  } catch(err) {
+    return { success:false, message:'Ralat: '+err.message };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function kurang(sheet, rowIndex, colTarget, colJumlah, allCols, bayar) {
+  const semasa = n(sheet.getRange(rowIndex, colTarget).getValue());
+  const baru   = Math.max(0, semasa - bayar);
+  sheet.getRange(rowIndex, colTarget).setValue(baru);
+  let jumlah = 0;
+  allCols.forEach(c => {
+    jumlah += (c===colTarget) ? baru : n(sheet.getRange(rowIndex,c).getValue());
+  });
+  sheet.getRange(rowIndex, colJumlah).setValue(jumlah);
+}
+
+function logBayaran(nama, noMaktab, tingkatan, jenis, tahunIdx, jumlah, catatan, admin) {
+  const ss = SpreadsheetApp.openById(SS_ID);
+  let log = ss.getSheetByName(SHEET_LOG);
+  if (!log) {
+    log = ss.insertSheet(SHEET_LOG);
+    log.appendRow(['Tarikh','Nama','No. Maktab','Tingkatan','Jenis','Indeks Tahun','Jumlah (RM)','Catatan','Oleh']);
+  }
+  log.appendRow([new Date(), nama, noMaktab, tingkatan, jenis, tahunIdx, jumlah, catatan||'', admin||'Admin']);
+}
+
+// ============ PDF ============
+function generateStatementPDF(sheetName, rowIndex) {
+  try {
+    const sheet = SpreadsheetApp.openById(SS_ID).getSheetByName(SHEET_TINGKATAN[sheetName]);
+    if (!sheet) return { success:false, message:'Tab tidak dijumpai.' };
+    const headers = sheet.getRange(1,1,1,LAST_COL).getValues()[0];
+    const row     = sheet.getRange(rowIndex,1,1,LAST_COL).getValues()[0];
+    if (!row[COL.NAMA-1]) return { success:false, message:'Rekod tidak dijumpai.' };
+
+    const student  = mapRow(row, rowIndex, sheetName, headers);
+    const logoMrsm = getLogoB64();
+    const logoJata = getJataB64();
+    const logoMara = getMaraB64();
+    const html     = buildPDF(student, logoMrsm, logoJata, logoMara);
+    const pdfBlob  = Utilities.newBlob(html,'text/html').getAs('application/pdf');
+    const filename = 'Notis_Tunggakan_'+student.maklumatDiri.noMaktab+'.pdf';
+    pdfBlob.setName(filename);
+    return { success:true, filename, base64: Utilities.base64Encode(pdfBlob.getBytes()) };
+  } catch(err) {
+    return { success:false, message:'Ralat PDF: '+err.message };
+  }
+}
+
+function getLogoB64() {
+  // Logo MRSM (kanan atas)
+  try {
+    const file = DriveApp.getFileById(LOGO_FILE_ID);
+    const blob = file.getBlob();
+    return 'data:'+blob.getContentType()+';base64,'+Utilities.base64Encode(blob.getBytes());
+  } catch(e) { return ''; }
+}
+
+function getJataB64() {
+  // Jata Negara (kiri)
+  try {
+    const file = DriveApp.getFileById(LOGO_JATA_FILE_ID);
+    const blob = file.getBlob();
+    return 'data:'+blob.getContentType()+';base64,'+Utilities.base64Encode(blob.getBytes());
+  } catch(e) { return ''; }
+}
+
+function getMaraB64() {
+  // Logo MARA (kanan atas, bersebelahan MRSM)
+  try {
+    const file = DriveApp.getFileById(LOGO_MARA_FILE_ID);
+    const blob = file.getBlob();
+    return 'data:'+blob.getContentType()+';base64,'+Utilities.base64Encode(blob.getBytes());
+  } catch(e) { return ''; }
+}
+
+function buildPDF(student, logoMrsm, logoJata, logoMara) {
+  const md = student.maklumatDiri;
+  const y  = student.yuran;
+  const tarikh = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd MMM yyyy');
+  const fmt = v => Number(v||0).toFixed(2);
+
+  const getTahun = lab => { const m=(lab||'').match(/\d{4}/); return m?m[0]:lab||''; };
+  const labCR = student.labelTahunCaruman.map(getTahun);
+  const labYR = student.labelTahunYuran.map(getTahun);
+
+  const thTahun   = labCR.map(l=>`<th>${l}</th>`).join('');
+  const tdCaruman = y.tgrCaruman.map(v=>`<td>${fmt(v)}</td>`).join('');
+  const tdYuran   = y.tgrYuran.map(v=>`<td>${fmt(v)}</td>`).join('');
+
+  const imgJata = logoJata ? `<img src="${logoJata}" style="height:65px;width:auto">` : '';
+  const imgMrsm = logoMrsm ? `<img src="${logoMrsm}" style="height:38px;width:auto;margin-left:5px">` : '';
+  const imgMara = logoMara ? `<img src="${logoMara}" style="height:38px;width:auto;margin-left:5px">` : '';
+
+  return `<!DOCTYPE html><html><head><meta charset="utf-8">
+<style>
+  /* Paksa satu helaian A4 sahaja */
+  @page { size:A4 portrait; margin:1.2cm 1.8cm 1.2cm 1.8cm; }
+  html, body { margin:0; padding:0; font-family:Arial,sans-serif; font-size:9.5pt; color:#000; }
+
+  /* KOP SURAT */
+  table.kop { width:100%; border-collapse:collapse; border-bottom:2.5px solid #000; padding-bottom:6px; margin-bottom:4px; }
+  td.kop-jata  { width:75px; vertical-align:middle; text-align:center; }
+  td.kop-teks  { vertical-align:middle; text-align:left; padding:0 8px; }
+  td.kop-teks .nm  { font-size:11.5pt; font-weight:bold; margin:0 0 1px; }
+  td.kop-teks .caw { font-size:10pt; font-weight:bold; margin:0 0 2px; }
+  td.kop-teks .alm { font-size:8.5pt; line-height:1.45; }
+  td.kop-kanan { width:195px; vertical-align:top; text-align:right; }
+  .logo-kanan  { text-align:right; margin-bottom:4px; }
+  .tel-tbl     { margin-left:auto; font-size:8pt; line-height:1.6; border-collapse:collapse; }
+  .tel-tbl td  { padding:0 1px; vertical-align:top; }
+  .tel-tbl td:first-child { white-space:nowrap; min-width:64px; }
+
+  /* RUJ & TARIKH */
+  .ruj { text-align:right; font-size:9pt; line-height:1.7; margin:6px 0 8px; }
+
+  /* BADAN */
+  .tuan   { font-size:9.5pt; margin:0 0 4px; }
+  .tajuk  { font-weight:bold; text-decoration:underline; font-size:10pt;
+            display:block; margin:6px 0 6px; }
+  table.info { border:none; border-collapse:collapse; margin-bottom:6px; }
+  table.info td { padding:1.5px 0; font-size:9.5pt; vertical-align:top; }
+  table.info td:nth-child(1) { width:140px; }
+  table.info td:nth-child(2) { width:14px; }
+  p.isi { font-size:9.5pt; text-align:justify; margin:4px 0; line-height:1.6; }
+
+  /* JADUAL TUNGGAKAN */
+  table.jadual { width:100%; border-collapse:collapse; margin:6px 0 8px; font-size:9pt; }
+  table.jadual th { border:1px solid #000; padding:4px 6px; text-align:center;
+                    background:#d9d9d9; font-weight:bold; font-size:8.5pt; }
+  table.jadual td { border:1px solid #000; padding:4px 6px; text-align:center; font-size:9pt; }
+  table.jadual td:first-child { text-align:left; }
+  td.jumlah { font-weight:bold; }
+
+  /* SLOGAN & TTD */
+  .slogan { margin:6px 0 3px; font-size:9.5pt; line-height:1.7; }
+  .ttd    { margin-top:10px; font-size:9.5pt; line-height:1.6; }
+  .ruang-ttd { height:38px; }
+  .nama-pengetua { font-weight:bold; }
+
+  /* FOOTER — kecil, berbeza, lekat bawah */
+  .footer {
+    position:fixed; bottom:0; left:0; right:0;
+    border-top:1px solid #bbb;
+    padding-top:4px;
+    text-align:center;
+    font-size:7pt;
+    color:#555;
+    font-style:italic;
+    line-height:1.6;
+  }
+</style>
+</head><body>
+
+<!-- FOOTER LEKAT BAWAH -->
+<div class="footer">
+  NOTIS INI ADALAH CETAKAN KOMPUTER DAN TIDAK MEMERLUKAN TANDATANGAN<br>
+  SILA ABAIKAN NOTIS INI JIKA TELAH MEMBUAT PEMBAYARAN<br>
+  NOTIS INI TIDAK TERMASUK TUNGGAKAN BAYARAN YURAN KOPERASI DAN MUAFAKAT (SEKIRANYA ADA)
+</div>
+
+<!-- KOP SURAT -->
+<table class="kop">
+  <tr>
+    <td class="kop-jata">${imgJata}</td>
+    <td class="kop-teks">
+      <div class="nm">MAKTAB RENDAH SAINS MARA</div>
+      <div class="caw">Sultan Azlan Shah</div>
+      <div class="alm">KM 13, Jalan Kuala Kangsar &ndash; Gerik<br>33020 Kuala Kangsar, Perak</div>
+    </td>
+    <td class="kop-kanan">
+      <div class="logo-kanan">${imgMrsm}${imgMara}</div>
+      <table class="tel-tbl">
+        <tr><td>Tel</td><td>: ${SCHOOL_TEL}</td></tr>
+        <tr><td>Faks</td><td>: ${SCHOOL_FAKS}</td></tr>
+        <tr><td>Laman Web</td><td>: ${SCHOOL_WEB}</td></tr>
+      </table>
+    </td>
+  </tr>
+</table>
+
+<!-- RUJ & TARIKH -->
+<div class="ruj">
+  Ruj. No &nbsp;: MRSMSAS.700-4/3/10 ( )<br>
+  Tarikh &nbsp;&nbsp;&nbsp;: ${tarikh}
+</div>
+
+<p class="tuan">Tuan / Puan,</p>
+
+<span class="tajuk">NOTIS TUNGGAKAN BAYARAN YURAN PELAJAR</span>
+
+<table class="info">
+  <tr><td>NAMA PELAJAR</td><td>:</td><td><b>${md.nama||'-'}</b></td></tr>
+  <tr><td>HOMEROOM</td><td>:</td><td>${md.guru||'-'}</td></tr>
+  <tr><td>NO. AKAUN</td><td>:</td><td>${md.noAkaun||'-'}</td></tr>
+</table>
+
+<p class="isi">Perkara di atas dengan segala hormatnya adalah dirujuk.</p>
+
+<p class="isi">2.&nbsp;&nbsp;&nbsp;&nbsp;Adalah dimaklumkan bahawa yuran anak tuan / puan mempunyai tunggakan seperti berikut:;</p>
+
+<table class="jadual">
+  <thead>
+    <tr>
+      <th rowspan="2">JENIS YURAN</th>
+      <th colspan="${labCR.length}">TUNGGAKAN BAYARAN UNTUK TAHUN BERIKUT (RM)</th>
+      <th rowspan="2">JUMLAH TUNGGAKAN (RM)</th>
+    </tr>
+    <tr>${thTahun}</tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Wang Caruman</td>${tdCaruman}
+      <td class="jumlah">${fmt(y.jmlTgrCaruman)}</td>
+    </tr>
+    <tr>
+      <td>Pendaftaran</td>${tdYuran}
+      <td class="jumlah">${fmt(y.jmlTgrYuran)}</td>
+    </tr>
+  </tbody>
+</table>
+
+<p class="isi">3.&nbsp;&nbsp;&nbsp;&nbsp;Pihak kami memohon jasa baik tuan / puan untuk membuat pembayaran seperti jumlah yang dinyatakan di atas menggunakan aplikasi MARAeps atau laman sesawang <b>www.bayar.maraeps.my</b> atau tunai di mana-mana kaunter MARA yang berhampiran sebelum 1 Januari 2027.</p>
+
+<p class="isi">4.&nbsp;&nbsp;&nbsp;&nbsp;Sekiranya tuan/puan telah membuat pembayaran tersebut, sila serahkan bukti pembayaran / salinan resit dan emel ke: <b>${EMEL_CARUMAN}</b> beserta nama dan tingkatan untuk direkodkan. Sila hubungi <b>${PIC_NAMA}</b> di talian ${PIC_TEL}, sekiranya tuan / puan memerlukan penerangan lanjut.</p>
+
+<p class="isi">Sekian, terima kasih.</p>
+
+<div class="slogan">
+  <b>&ldquo;MALAYSIA MADANI&rdquo;</b><br>
+  <b>&ldquo;BERKHIDMAT UNTUK NEGARA&rdquo;</b><br>
+  <b>&ldquo;LUAR BANDAR SEJAHTERA&rdquo;</b>
+</div>
+
+<div class="ttd">
+  Saya yang menjalankan amanah,<br>
+  <div class="ruang-ttd"></div>
+  <div class="nama-pengetua">${PENGETUA_NAMA}</div>
+  Pengetua<br>
+  Maktab Rendah Sains MARA<br>
+  Sultan Azlan Shah
+</div>
+
+</body></html>`;
+}
