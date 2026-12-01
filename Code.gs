@@ -288,32 +288,28 @@ function generateStatementPDF(sheetName, rowIndex) {
   }
 }
 
-function getLogoB64() {
-  // Logo MRSM (kanan atas)
+// Logo dibenamkan sebagai thumbnail kecil (bukan fail asal ~1 MB) kerana ia diulang dalam setiap surat.
+// Fail asal 874 KB + 270 KB menjadikan PDF berkelompok terlalu besar untuk penukar HTML->PDF Google.
+function getImageB64_(fileId) {
+  if (!fileId) return '';
+  const cache = CacheService.getScriptCache();
+  const ck = 'img_' + fileId;
   try {
-    const file = DriveApp.getFileById(LOGO_FILE_ID);
-    const blob = file.getBlob();
-    return 'data:'+blob.getContentType()+';base64,'+Utilities.base64Encode(blob.getBytes());
-  } catch(e) { return ''; }
-}
-
-function getJataB64() {
-  // Jata Negara (kiri)
+    const hit = cache.get(ck);
+    if (hit) return hit;
+  } catch (e) {}
   try {
-    const file = DriveApp.getFileById(LOGO_JATA_FILE_ID);
-    const blob = file.getBlob();
-    return 'data:'+blob.getContentType()+';base64,'+Utilities.base64Encode(blob.getBytes());
-  } catch(e) { return ''; }
+    const file = DriveApp.getFileById(fileId);
+    let blob = file.getThumbnail();          // ~220px, ringan dan cukup untuk kop surat
+    if (!blob) blob = file.getBlob();        // jika tiada thumbnail, guna fail asal
+    const out = 'data:' + blob.getContentType() + ';base64,' + Utilities.base64Encode(blob.getBytes());
+    if (out.length < 90000) { try { cache.put(ck, out, 21600); } catch (e) {} }   // had CacheService 100 KB
+    return out;
+  } catch (e) { return ''; }
 }
-
-function getMaraB64() {
-  // Logo MARA (kanan atas, bersebelahan MRSM)
-  try {
-    const file = DriveApp.getFileById(LOGO_MARA_FILE_ID);
-    const blob = file.getBlob();
-    return 'data:'+blob.getContentType()+';base64,'+Utilities.base64Encode(blob.getBytes());
-  } catch(e) { return ''; }
-}
+function getLogoB64() { return getImageB64_(LOGO_FILE_ID); }       // Logo MRSM (kanan atas)
+function getJataB64() { return getImageB64_(LOGO_JATA_FILE_ID); }  // Jata Negara (kiri)
+function getMaraB64() { return getImageB64_(LOGO_MARA_FILE_ID); }  // Logo MARA (ID semasa tidak sah, dilangkau senyap)
 
 // Escape HTML untuk data dari sheet sebelum dimasukkan ke dalam surat
 function h_(v) {

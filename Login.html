@@ -211,7 +211,7 @@
   let cAdmin = null, cToken = null, allStudents = [], cSheetName = null, cRowIndex = null;
   let modalSheetName = null, modalRowIndex = null, modalStudent = null;
   const selected = new Set();      // kunci "F4|12" bagi pelajar yang dipilih untuk cetak
-  const BULK_CHUNK = 40;           // mesti sama atau kurang daripada BULK_MAX di Code.gs
+  const BULK_CHUNK = 25;           // saiz mula; dibahagi dua secara automatik jika penukaran PDF gagal (mesti <= BULK_MAX di Code.gs)
 
   // ---- UTILS ----
   const esc = v => String(v==null?'':v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -442,8 +442,7 @@
     const noOwe = chosen.filter(s => tgk(s) <= 0).length;
     let msg = 'Jana '+chosen.length+' surat notis tunggakan (satu helaian setiap pelajar)?';
     if (noOwe) msg += '\n\nAmaran: '+noOwe+' pelajar yang dipilih TIADA tunggakan.';
-    const parts = Math.ceil(chosen.length / BULK_CHUNK);
-    if (parts > 1) msg += '\n\nSurat akan dibahagi kepada '+parts+' fail PDF (maksimum '+BULK_CHUNK+' helaian setiap fail).';
+    if (chosen.length > BULK_CHUNK) msg += '\n\nSurat akan dibahagi kepada beberapa fail PDF (kira-kira '+BULK_CHUNK+' helaian setiap fail).';
     if (!confirm(msg)) return;
 
     // Susun mengikut tingkatan, kelas, nama supaya mudah diagihkan kepada guru homeroom
@@ -454,20 +453,35 @@
     const label0 = ($('tingkatanFilter').value || 'Semua') + ($('kelasFilter').value ? '_'+$('kelasFilter').value : '');
     const btn = $('btnBulk'), prog = $('bulkProgress');
     btn.disabled = true; prog.classList.add('show');
-    let done = 0, skippedAll = [];
+
+    const queue = [];
+    for (let i = 0; i < chosen.length; i += BULK_CHUNK) queue.push(chosen.slice(i, i + BULK_CHUNK));
+    let done = 0, fileNo = 0, skippedAll = [], failed = [];
     try {
-      for (let p = 0; p < parts; p++) {
-        const slice = chosen.slice(p*BULK_CHUNK, (p+1)*BULK_CHUNK);
-        prog.textContent = 'Menjana fail '+(p+1)+' daripada '+parts+' ('+slice.length+' surat)... Sila jangan tutup halaman.';
+      while (queue.length) {
+        const slice = queue.shift();
+        prog.textContent = 'Menjana PDF: '+done+' / '+chosen.length+' surat siap (fail seterusnya '+slice.length+' surat)... Sila jangan tutup halaman.';
         const items = slice.map(s => ({ sheetName:s.sheetName, rowIndex:s.rowIndex, noMaktab:s.maklumatDiri.noMaktab }));
-        const label = label0 + (parts > 1 ? '_bahagian'+(p+1) : '');
+        const label = label0 + '_bahagian' + (fileNo + 1);
         const res = await gs('generateBulkNoticePDF', cToken, items, label);
-        if (!res.success) { alert(res.message); break; }
-        saveBase64Pdf(res.base64, res.filename);
-        done += res.count;
-        if (res.skipped && res.skipped.length) skippedAll = skippedAll.concat(res.skipped);
+        if (res.success) {
+          fileNo++;
+          saveBase64Pdf(res.base64, res.filename);
+          done += res.count;
+          if (res.skipped && res.skipped.length) skippedAll = skippedAll.concat(res.skipped);
+        } else if (/Conversion|Ralat PDF/i.test(res.message||'') && slice.length > 1) {
+          // Penukaran gagal (biasanya terlalu besar): bahagi dua dan cuba semula
+          const mid = Math.ceil(slice.length / 2);
+          queue.unshift(slice.slice(0, mid), slice.slice(mid));
+        } else {
+          slice.forEach(s => failed.push(s.maklumatDiri.nama + ' ('+s.maklumatDiri.noMaktab+')'));
+          console.warn(res.message);
+        }
       }
-      prog.textContent = 'Selesai: '+done+' surat dijana.' + (skippedAll.length ? ' Dilangkau (data berubah): '+skippedAll.join(', ')+'. Sila muat semula data.' : '');
+      let out = 'Selesai: '+done+' surat dijana dalam '+fileNo+' fail PDF.';
+      if (skippedAll.length) out += ' Dilangkau (data berubah, sila muat semula): '+skippedAll.join(', ')+'.';
+      if (failed.length) out += ' GAGAL dijana: '+failed.join('; ')+'.';
+      prog.textContent = out;
     } catch (err) {
       if (!onSessionError(err)) { prog.textContent = ''; prog.classList.remove('show'); alert('Ralat: '+err.message); }
     } finally {
