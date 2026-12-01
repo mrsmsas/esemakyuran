@@ -81,6 +81,7 @@
     <section id="view-lejar" class="hidden">
       <div class="card">
         <h2>Lejar Bayaran</h2>
+        <p class="hint">Lejar menyenaraikan bayaran yang <b>sudah direkod</b>. Untuk merekod bayaran baharu, taip nama / no. maktab dalam Carian dan klik <b>Rekod Bayaran</b> pada pelajar yang dipaparkan (atau klik <b>Rekod</b> di Senarai &amp; Cetak).</p>
         <div class="filter-grid">
           <div><div class="field-label">Carian (nama / no. maktab)</div><input type="text" id="lejarQ" oninput="debounceLejar()"></div>
           <div><div class="field-label">Dari tarikh bayaran</div><input type="date" id="lejarDari" onchange="loadLejar()"></div>
@@ -641,6 +642,7 @@
         const i = allStudents.findIndex(x => keyOf(x) === keyOf(s));
         if (i > -1) { const old = allStudents[i].maklumatDiri; allStudents[i] = res.student; allStudents[i].maklumatDiri.alamat = old.alamat; allStudents[i].maklumatDiri.telefon = old.telefon; }
         renderTable(); closeModal('paymentModal');
+        if (!$('view-lejar').classList.contains('hidden')) loadLejar();
         $('bulkProgress').textContent = res.message; $('bulkProgress').className = 'progress show';
       }).catch(err => { $('btnPay').disabled = false; if (!onSessionError(err)) showMsg('modalMsg','Ralat: '+err.message,'error'); });
   }
@@ -675,7 +677,8 @@
       .catch(err => { if (!onSessionError(err)) $('lejarWrap').innerHTML = '<div class="loader">Ralat: '+esc(err.message)+'</div>'; });
   }
   function renderLejar() {
-    if (!lejarRows.length) { $('lejarWrap').innerHTML = '<div class="loader">Tiada rekod.</div>'; updateLejarInfo(); return; }
+    const pelajar = lejarPadanan();
+    if (!lejarRows.length) { $('lejarWrap').innerHTML = pelajar + '<div class="loader">' + (pelajar ? 'Tiada bayaran direkod lagi bagi carian ini.' : 'Tiada rekod.') + '</div>'; updateLejarInfo(); return; }
     const semua = lejarRows.every(r => lejarPilih.has(r.id));
     $('lejarWrap').innerHTML = `<div class="table-scroll"><table><tr><th style="width:34px"><input type="checkbox" class="chk" ${semua?'checked':''} onchange="lejarPilihSemua(this.checked)"></th>
       <th>Tarikh Bayaran</th><th>No. Resit</th><th>Nama</th><th>No. Maktab</th><th>Jenis</th><th class="num">Jumlah</th><th>Peruntukan</th><th>Catatan</th><th>Oleh</th><th>Status</th><th></th></tr>` +
@@ -688,7 +691,18 @@
           <td>${aktif ? '<span class="badge badge-ok">AKTIF</span>' : '<span class="badge badge-owe" title="'+esc(r.sebabBatal)+'">BATAL</span>'}</td>
           <td style="white-space:nowrap">${aktif ? '<button class="link-btn" data-id="'+esc(r.id)+'" onclick="lejarEdit(this.dataset.id)">Sunting</button> | <button class="link-btn" data-id="'+esc(r.id)+'" onclick="lejarBatal(this.dataset.id)">Batal</button>' : ''}</td></tr>`;
       }).join('') + '</table></div>';
+    if (pelajar) $('lejarWrap').insertAdjacentHTML('afterbegin', pelajar);
     updateLejarInfo();
+  }
+  // Pelajar yang sepadan dengan carian Lejar: terus boleh rekod bayaran dari sini
+  function lejarPadanan() {
+    const q = ($('lejarQ').value || '').trim().toUpperCase();
+    if (q.length < 3) return '';
+    const m = allStudents.filter(s => [s.maklumatDiri.nama, s.maklumatDiri.noMaktab].join(' ').toUpperCase().includes(q)).slice(0, 8);
+    if (!m.length) return '<div class="hint" style="margin:8px 0">Tiada pelajar aktif sepadan dengan "' + esc(q) + '".</div>';
+    return '<div class="table-scroll" style="margin-bottom:12px"><table><tr><th>Pelajar sepadan</th><th>Tingkatan</th><th>No. Maktab</th><th class="num">Jumlah Tunggakan</th><th></th></tr>' +
+      m.map(s => `<tr><td>${esc(s.maklumatDiri.nama)}</td><td>${esc(s.aktif ? 'T' + s.tab.slice(1) : s.tabLabel)}</td><td>${esc(s.maklumatDiri.noMaktab)}</td><td class="num"><b>${RM(tgk(s))}</b></td>
+        <td><button class="btn btn-gold btn-sm" data-k="${esc(keyOf(s))}" onclick="openPay(this.dataset.k)">💳 Rekod Bayaran</button></td></tr>`).join('') + '</table></div>';
   }
   function updateLejarInfo() {
     const jml = lejarRows.filter(r => r.status === 'AKTIF').reduce((a, r) => a + r.jumlah, 0);

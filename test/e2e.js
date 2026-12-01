@@ -119,6 +119,16 @@ async function step(n, fn) { try { await fn(); ok(n); } catch (e) { ko(n, e); } 
     await p.selectOption('#lejarJenis', 'YURAN'); await p.waitForFunction(() => /Tiada rekod/.test(document.getElementById('lejarWrap').textContent));
     await p.selectOption('#lejarJenis', ''); await p.selectOption('#lejarStatus', 'AKTIF'); await p.click('.navtab[data-v=senarai]');
   });
+  await step('Lejar: cari pelajar yang belum ada bayaran -> butang Rekod Bayaran -> bayaran terus muncul dalam Lejar', async () => {
+    await p.click('.navtab[data-v=lejar]'); await p.fill('#lejarQ', 'M0402');
+    await p.waitForFunction(() => /Tiada bayaran direkod lagi/.test(document.getElementById('lejarWrap').textContent));
+    assert.ok((await p.textContent('#lejarWrap')).includes('MISMATCH BIN X'));
+    await p.click('#lejarWrap >> text=Rekod Bayaran'); await p.waitForSelector('#paymentModal.show');
+    await p.fill('#jumlahBayaran', '50'); await p.fill('#noResit', 'R402'); await p.click('#btnPay');
+    await p.waitForFunction(() => !document.getElementById('paymentModal').classList.contains('show'));
+    await p.waitForFunction(() => document.getElementById('lejarWrap').textContent.includes('R402'));
+    await p.fill('#lejarQ', ''); await p.click('.navtab[data-v=senarai]');
+  });
   await step('Yuran pendaftaran dibayar dari modal (senarai tempoh menunjukkan baki)', async () => {
     await p.fill('#searchInput', 'M0401'); await p.click('#tableWrap >> text=Rekod'); await p.selectOption('#jenisBayaran', 'TGR_YURAN');
     assert.ok((await p.textContent('#tahunTunggakan')).includes('2026 — baki RM 60.00'));
