@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b2545">
+<title>eYuran — MRSM Sultan Azlan Shah</title>
+<style>
+html,body{margin:0;height:100%;background:#0b2545;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:#0b2545}
+#l{position:fixed;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#fff;background:#0b2545}
+#l a{color:#f2c14e;font-size:14px}
+</style>
+</head>
+<body>
+<div id="l"><div>Memuatkan eYuran…</div><a id="d" href="#">Tidak dimuatkan? Buka terus</a></div>
+<iframe id="f" title="eYuran" allow="clipboard-write; fullscreen"></iframe>
+<script>
+var U="https://script.google.com/macros/s/AKfycbyVsiP3FZnEhM56VF4ogPytuW2MokLNpNNguj_vpK26KYtGMgDBhhJ4adiIG1z0NCVA/exec";
+var f=document.getElementById("f");
+document.getElementById("d").href=U;
+f.onload=function(){document.getElementById("l").style.display="none"};
+f.src=U;
+</script>
+</body>
+</html>
