@@ -13,10 +13,10 @@ function getTemplateCsv(token) {
 // ---------- Tetapan ----------
 function getTetapan(token) {
   requireRole_(token, [ROLE_ADMIN]);
-  const kadar = {};
-  ACTIVE_TABS.forEach(t => { const v = getSetting_('KADAR_' + t, ''); kadar[t] = v === '' ? '' : n(v); });
-  return { tahun:tahunSemasa_(), bulan:bulanCaruman_(), mula:bulanMula_(), kadar };
+  return { tahun:tahunSemasa_(), bulan:bulanCaruman_(), mula:bulanMula_(), pilihanKadar:pilihanKadar_() };
 }
+// Admin & Kerani: senarai pilihan kadar untuk dropdown
+function getPilihanKadar(token) { requireRole_(token, [ROLE_ADMIN, ROLE_KERANI]); return pilihanKadar_(); }
 
 function simpanTetapan(token, t) {
   const s = requireRole_(token, [ROLE_ADMIN]);
@@ -27,14 +27,14 @@ function simpanTetapan(token, t) {
   const sebelum = getTetapan(token);
   const mula = (t.mula === '' || t.mula == null) ? bulanMula_() : parseInt(t.mula, 10);
   if (!(mula >= 1 && mula <= 12)) return fail_('Bulan mula caruman mesti antara 1 dan 12.');
+  let pilihan = null;
+  if (t.pilihanKadar != null) {
+    try { pilihan = parsePilihanKadar_(t.pilihanKadar); } catch (e) { return fail_(e.message); }
+    if (!pilihan.length) return fail_('Senarai pilihan kadar tidak boleh kosong.');
+  }
   sh.getRange(2, 2).setValue(bulan);
   setSetting_('BULAN_MULA', mula);
-  ACTIVE_TABS.forEach((tab, i) => {
-    const v = t.kadar && t.kadar[tab];
-    if (v === '' || v == null) return;
-    if (!(n(v) >= 0)) throw new Error('Kadar ' + tab + ' tidak sah.');
-    sh.getRange(3 + i, 2).setValue(n(v));
-  });
+  if (pilihan) setSetting_('PILIHAN_KADAR', pilihan.join(','));
   audit_(s.username, 'TETAPAN', 'Tetapan', sebelum, getTetapan(token));
   return { success:true, message:'Tetapan disimpan.' };
 }
@@ -60,7 +60,8 @@ function validateRow_(r, existing, seen) {
   else if (!/^[A-Z0-9]{4,12}$/.test(d.noMaktab)) e.push('No. Maktab tidak sah (' + d.noMaktab + ')');
   if (!/^\d{12}$/.test(d.noKp)) e.push('No. KP mesti 12 digit');
   if (!(d.tingkatan >= 1 && d.tingkatan <= 5)) e.push('Tingkatan mesti 1–5');
-  if (d.kadar !== '' && !(d.kadar >= 0)) e.push('Kadar caruman tidak sah');
+  if (d.kadar === '') e.push('Kadar caruman kosong (pilih daripada senarai kadar)');
+  else { try { d.kadar = semakKadar_(d.kadar); } catch (err) { e.push(err.message); } }
   if (d.yuranDaftar < 0) e.push('Yuran pendaftaran tidak sah');
   if (d.noMaktab) {
     if (existing && existing[d.noMaktab]) e.push('No. Maktab sudah wujud (tab ' + existing[d.noMaktab] + ')');
@@ -77,11 +78,6 @@ function semakImport_(rows) {
     const baris = i + 1;
     if (res.ok) {
       seen[res.data.noMaktab] = baris;
-      if (res.data.kadar === '') {
-        const def = getSetting_('KADAR_F' + res.data.tingkatan, '');
-        if (def === '') { errors.push({ baris, nama:res.data.nama, mesej:'Kadar caruman tiada: isi dalam fail atau tetapkan KADAR_F' + res.data.tingkatan + ' di Tetapan' }); return; }
-        res.data.kadar = n(def);
-      }
       ok.push(res.data);
     } else {
       errors.push({ baris, nama:cleanStr_(r.nama), mesej:res.errors.join('; ') });
@@ -167,7 +163,7 @@ function kemasKiniPelajar(token, tab, noMaktab, perubahan) {
       if (!EDIT_FIELDS[k]) return;
       let v = perubahan[k];
       if (k === 'noKp') { v = String(v).replace(/[\s-]/g, ''); if (!/^\d{12}$/.test(v)) throw new Error('No. KP mesti 12 digit'); }
-      else if (k === 'kadar') { if (!(n(v) >= 0)) throw new Error('Kadar tidak sah'); v = n(v); }
+      else if (k === 'kadar') { if (rnd2_(v) === rnd2_(f.row[COL.KADAR - 1])) return; v = semakKadar_(v); }
       else if (k === 'nama' || k === 'guru') { v = cleanStr_(v).toUpperCase(); if (k === 'nama' && !v) throw new Error('Nama kosong'); }
       else v = cleanStr_(v);
       const col = EDIT_FIELDS[k];
@@ -188,6 +184,32 @@ function kemasKiniPelajar(token, tab, noMaktab, perubahan) {
     const tx = tambahanMap_()[normMaktab_(noMaktab)];
     stu.maklumatDiri.alamat = tx ? tx.alamat : ''; stu.maklumatDiri.telefon = tx ? tx.telefon : '';
     return { success:true, message:'Maklumat dikemas kini.', student:stu };
+  } catch (err) {
+    return fail_('Ralat: ' + err.message);
+  } finally { lock.releaseLock(); }
+}
+
+// Admin & Kerani: tetapkan kadar caruman sebulan seorang pelajar (dropdown; mesti dalam senarai pilihan Tetapan)
+function tetapkanKadar(token, tab, noMaktab, kadar) {
+  const s = requireRole_(token, [ROLE_ADMIN, ROLE_KERANI]);
+  if (!isActiveTab_(String(tab))) return fail_('Kadar hanya boleh ditukar bagi pelajar aktif (F1–F5).');
+  let k;
+  try { k = semakKadar_(kadar); } catch (e) { return fail_(e.message); }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const f = cariPelajar_(noMaktab, tab);
+    if (!f || f.tab !== tab) return fail_('Pelajar tidak dijumpai.');
+    const lama = n(f.row[COL.KADAR - 1]);
+    if (rnd2_(lama) !== k) {
+      f.sheet.getRange(f.rowIndex, COL.KADAR).setValue(k);
+      audit_(s.username, 'KADAR_PELAJAR', tab + ' ' + normMaktab_(noMaktab), { kadar:lama }, { kadar:k });
+    }
+    const again = cariPelajar_(noMaktab, tab);
+    const stu = mapRow(again.row, again.rowIndex, again.tab, again.headers);
+    const tx = tambahanMap_()[normMaktab_(noMaktab)];
+    stu.maklumatDiri.alamat = tx ? tx.alamat : ''; stu.maklumatDiri.telefon = tx ? tx.telefon : '';
+    return { success:true, message:'Kadar ' + normMaktab_(noMaktab) + ' ditetapkan RM' + k.toFixed(2) + ' sebulan.', student:stu };
   } catch (err) {
     return fail_('Ralat: ' + err.message);
   } finally { lock.releaseLock(); }

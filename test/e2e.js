@@ -182,11 +182,13 @@ async function step(n, fn) { try { await fn(); ok(n); } catch (e) { ko(n, e); } 
     assert.ok((await p.textContent('#tableWrap')).includes('2 BERLIAN')); assert.ok((await p.$$eval('#kelasFilter option', o => o.map(x => x.value))).includes('2 BERLIAN'));
     await p.fill('#searchInput', '');
   });
-  await step('Tetapan: simpan kadar tahun semasa & tahun hadapan', async () => {
+  await step('Tetapan: senarai pilihan kadar (dari data sedia ada) boleh ditambah', async () => {
     await p.click('.navtab[data-v=tetapan]'); await p.waitForFunction(() => document.getElementById('t_bulan').value === '11');
-    for (const [k, v] of Object.entries({ F1: 70, F2: 75, F3: 85, F4: 90, F5: 100 })) await p.fill('#t_' + k, String(v));
+    assert.strictEqual(await p.inputValue('#t_pilihan'), '60, 80, 100');
+    await p.fill('#t_pilihan', '60, 70, 80, 100');
     await p.click('text=Simpan Tetapan'); await p.waitForSelector('#tetMsg.success');
-    assert.strictEqual(env.ss.getSheetByName('Tetapan').cell(7, 2), 100);
+    assert.strictEqual(JSON.stringify(env.call('getPilihanKadar', env.call('loginAdmin', 'admin1', PW).token)), '[60,70,80,100]');
+    await p.waitForFunction(() => [...document.querySelectorAll('#a_kadar option')].some(o => o.value === '70'));
   });
   await step('Pengguna: senarai, tambah Kerani baharu, log masuk berjaya', async () => {
     await p.waitForSelector('#userWrap table'); assert.ok((await p.$$eval('#userWrap tr', r => r.length - 1)) >= 4);
@@ -200,8 +202,8 @@ async function step(n, fn) { try { await fn(); ok(n); } catch (e) { ko(n, e); } 
     await p.waitForSelector('#impResult table'); const t = await p.textContent('#impResult');
     assert.ok(t.includes('12 digit') && t.includes('sudah wujud')); assert.ok(await p.$eval('#btnImport', b => b.disabled));
   });
-  await step('Import sah (tampal dari Excel, pemisah tab): berjaya & pelajar baharu muncul dengan kadar Tetapan', async () => {
-    const tsv = 'NAMA\tNO. KP\tNO. MAKTAB\tNO. AKAUN\tTINGKATAN\tKELAS\tGURU HOMEROOM\tYURAN PENDAFTARAN\nBudi Baru\t200101010101\tAK270001\t111\t1\t1 NILAM\tcikgu x\t100\nSiti Baru\t200101010102\tAK270002\t222\t1\t1 NILAM\tcikgu x\t100\n';
+  await step('Import sah (tampal dari Excel, pemisah tab): berjaya & pelajar baharu muncul dengan kadar dipilih', async () => {
+    const tsv = 'NAMA\tNO. KP\tNO. MAKTAB\tNO. AKAUN\tTINGKATAN\tKELAS\tGURU HOMEROOM\tKADAR CARUMAN SEBULAN\tYURAN PENDAFTARAN\nBudi Baru\t200101010101\tAK270001\t111\t1\t1 NILAM\tcikgu x\t70\t100\nSiti Baru\t200101010102\tAK270002\t222\t1\t1 NILAM\tcikgu x\t70\t100\n';
     await p.fill('#impText', tsv); await p.click('#view-pelajar button:has-text("Semak")'); await p.waitForFunction(() => !document.getElementById('btnImport').disabled);
     await p.click('#btnImport'); await p.waitForFunction(() => document.getElementById('impResult').textContent.includes('berjaya diimport'));
     assert.strictEqual(env.ss.getSheetByName('F1').getLastRow(), 4);
@@ -228,8 +230,12 @@ async function step(n, fn) { try { await fn(); ok(n); } catch (e) { ko(n, e); } 
     await p.click('#btnPay'); await p.waitForFunction(() => !document.getElementById('paymentModal').classList.contains('show'));
     assert.strictEqual(env.ss.getSheetByName('F5 2026').cell(3, 20), 0); assert.strictEqual(env.ss.getSheetByName('F5 2026').cell(3, 22), 870);   // 20 (2024) habis dahulu, 10 ke tahun 2026
   });
-  await step('Selepas naik tingkatan: pelajar F4 lama kini F5 dengan tunggakan 2026 beku + 2027 baharu', async () => {
+  await step('Selepas naik tingkatan: staf pilih kadar 2027 melalui dropdown; tunggakan 2026 beku + 2027 baharu', async () => {
     await p.selectOption('#tingkatanFilter', 'F5'); await p.fill('#searchInput', 'M0401'); await p.waitForFunction(() => document.getElementById('tableWrap').textContent.includes('CHE'));
+    assert.strictEqual(await p.$eval('#tableWrap select.sel-kadar', e => e.value), '80', 'kadar dibawa');
+    await p.selectOption('#tableWrap select.sel-kadar', '100');
+    await p.waitForFunction(() => document.getElementById('tableWrap').textContent.includes('1,100.00'));
+    assert.strictEqual(env.ss.getSheetByName('F5').cell(2, 11), 100);
     const t = await p.textContent('#tableWrap'); assert.ok(t.includes('RM 1,100.00'), t);     // baki 2027 = 100 x 11
     assert.ok(t.includes('RM 1,980.00'));                                                    // 880 (2026) + 1100 (2027)
   });

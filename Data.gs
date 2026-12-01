@@ -50,6 +50,23 @@ function setSetting_(key, value) {
   for (let i = 0; i < v.length; i++) if (String(v[i][0]).trim() === key) { sh.getRange(i + 1, 2).setValue(value); return; }
   sh.appendRow([key, value]);
 }
+// Senarai pilihan kadar caruman sebulan (Tetapan PILIHAN_KADAR, cth. "80,100"); staf pilih kadar setiap pelajar daripada senarai ini
+function parsePilihanKadar_(v) {
+  const a = (Array.isArray(v) ? v : String(v == null ? '' : v).split(/[,;\s]+/)).map(x => String(x).trim()).filter(x => x !== '');
+  const out = [];
+  a.forEach(x => { const f = Number(x); if (!isFinite(f) || f < 0) throw new Error('Pilihan kadar tidak sah: ' + x); const r = rnd2_(f); if (out.indexOf(r) < 0) out.push(r); });
+  return out.sort((x, y) => x - y);
+}
+function pilihanKadar_() { try { return parsePilihanKadar_(getSetting_('PILIHAN_KADAR', '')); } catch (e) { return []; } }
+// Pulang kadar (nombor) atau lontar ralat jika tiada dalam senarai pilihan
+function semakKadar_(v) {
+  if (v === '' || v == null) throw new Error('Kadar caruman belum dipilih');
+  const k = rnd2_(v), senarai = pilihanKadar_();
+  if (!(Number(v) >= 0) || isNaN(Number(v))) throw new Error('Kadar caruman tidak sah');
+  if (!senarai.length) throw new Error('Senarai pilihan kadar belum diisi di Tetapan');
+  if (senarai.indexOf(k) < 0) throw new Error('Kadar RM' + k.toFixed(2) + ' tiada dalam senarai pilihan (Tetapan)');
+  return k;
+}
 function bulanMula_() { const m = parseInt(getSetting_('BULAN_MULA', 1), 10); return (m >= 1 && m <= 12) ? m : 1; }
 function tahunSemasa_() { return parseInt(getSetting_('TAHUN_SEMASA', new Date().getFullYear()), 10); }
 function bulanCaruman_() { return n(getSetting_('BULAN_CARUMAN', 11)); }

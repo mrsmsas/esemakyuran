@@ -8,7 +8,7 @@
  *   F5 (tahun T)  -> disalin sebagai tab arkib "F5 T" (nilai dibekukan)
  *   F4 -> F5,  F3 -> F4,  F2 -> F3,  F1 -> F2,  F1 dikosongkan untuk kemasukan baharu
  *   Tunggakan tahun T (slot tahun semasa) setiap pelajar dibekukan menjadi nilai tetap
- *   Tetapan: TAHUN_SEMASA = T+1;  kadar baharu dari Tetapan (KADAR_F2..F5)
+ *   Tetapan: TAHUN_SEMASA = T+1;  kadar setiap pelajar DIKEKALKAN (staf tukar melalui dropdown kadar)
  ************************************************************/
 
 function pratonton_() {
@@ -21,7 +21,7 @@ function pratonton_() {
   if (names.indexOf(arkib) > -1) ralat('Tab arkib "' + arkib + '" sudah wujud. Naik tingkatan tahun ' + tahun + ' mungkin sudah dijalankan.');
   ACTIVE_TABS.forEach(t => { if (names.indexOf(t) < 0) ralat('Tab ' + t + ' tiada.'); });
   [SHEET_TETAPAN, SHEET_LEJAR].forEach(t => { if (names.indexOf(t) < 0) ralat('Tab "' + t + '" tiada. Jalankan Sediakan Sistem dahulu.'); });
-  ['F2', 'F3', 'F4', 'F5'].forEach(t => { if (getSetting_('KADAR_' + t, '') === '') ralat('Kadar caruman ' + t + ' bagi ' + baru + ' belum ditetapkan (Tetapan).'); });
+  amaran('Kadar caruman setiap pelajar dibawa ke ' + baru + ' tanpa perubahan. Staf perlu memilih kadar ' + baru + ' bagi setiap pelajar (dropdown Kadar) selepas naik tingkatan.');
 
   const ringkasan = [];
   let negatif = 0, beza = 0;
@@ -45,7 +45,6 @@ function pratonton_() {
   if (negatif) amaran(negatif + ' pelajar mempunyai lebihan bayaran (baki negatif). Lebihan TIDAK dibawa ke tahun depan; semak secara manual.');
   amaran('Cetak KAD REKOD BAYARAN tahun ' + tahun + ' (salinan fail) SEBELUM meneruskan. Gambar kewangan tahun ini turut disimpan dalam tab "Rekod Tahunan" supaya kad tahun lepas boleh dicetak semula.');
   amaran('Semua tunggakan (semua tahun) digabung menjadi SATU jumlah pada lajur tahun ' + tahun + '; lajur tahun lama dikosongkan. Pecahan asal disimpan dalam tab "Rekod Tahunan". Sistem seterusnya hanya membaca jumlah ini.');
-  amaran('Kadar caruman pelajar akan ditetapkan semula mengikut Tetapan. Kadar khas individu (jika ada) perlu dilaras semula.');
   amaran('Kelas dan guru homeroom tidak berubah secara automatik. Kemas kini melalui "Kelas pukal" selepas ini.');
   return { success:true, tahun, tahunBaru:baru, arkib, ringkasan, isu, boleh:isu.filter(x => x.tahap === 'RALAT').length === 0 };
 }
@@ -107,7 +106,6 @@ function jalankanNaikTingkatan(token, sahkan) {
     const moved = { F1: [] };
     for (let j = 1; j <= 4; j++) {
       const from = 'F' + j, to = 'F' + (j + 1);
-      const kadarBaru = n(getSetting_('KADAR_' + to, 0));
       moved[to] = data[from].map(r => {
         const o = r.slice();
         // GABUNG: semua tunggakan (semua tahun, termasuk tahun semasa) menjadi SATU jumlah pada slot tahun T; slot lain dikosongkan
@@ -115,7 +113,6 @@ function jalankanNaikTingkatan(token, sahkan) {
         TCR.forEach((c, k) => { o[c - 1] = (k === j - 1) ? rnd2_(jmlCar) : 0; });
         TYR.forEach((c, k) => { o[c - 1] = (k === j - 1) ? rnd2_(jmlYur) : 0; });
         o[COL.TINGKATAN_COL - 1] = j + 1;
-        o[COL.KADAR - 1] = kadarBaru;
         return o;
       });
     }

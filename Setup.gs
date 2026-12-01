@@ -28,17 +28,16 @@ function sediakanSistem_() {
 
   if (!ss.getSheetByName(SHEET_TETAPAN)) {
     const t = ss.insertSheet(SHEET_TETAPAN);
-    t.getRange(1, 1, 8, 2).setValues([
+    t.getRange(1, 1, 4, 2).setValues([
       ['TAHUN_SEMASA', tahunDariPengepala_()], ['BULAN_CARUMAN', 11],
-      ['KADAR_F1', ''], ['KADAR_F2', ''], ['KADAR_F3', ''], ['KADAR_F4', ''], ['KADAR_F5', ''],
-      ['BULAN_MULA', 1]
+      ['PILIHAN_KADAR', ''], ['BULAN_MULA', 1]
     ]);
     lapor.tabBaharu.push(SHEET_TETAPAN);
   }
   if (!ss.getSheetByName(SHEET_LEJAR)) { ensureLejar_(); lapor.tabBaharu.push(SHEET_LEJAR); }
   if (!ss.getSheetByName(SHEET_AUDIT)) { audit_('sistem', 'SEDIAKAN_SISTEM', '', '', ''); lapor.tabBaharu.push(SHEET_AUDIT); }
 
-  const mismatch = [];
+  const mismatch = [], kadarWujud = [];
   ACTIVE_TABS.forEach(tab => {
     const sh = ss.getSheetByName(tab);
     if (!sh) return;
@@ -57,6 +56,7 @@ function sediakanSistem_() {
       const r = i + 2, v = vals[i], f = forms[i];
       if (!v[COL.NAMA - 1]) { xOut.push([f[COL.BAYARAN_SEMASA - 1] || v[COL.BAYARAN_SEMASA - 1]]); slotOut.push([f[slotCol - 1] || v[slotCol - 1]]); qOut.push([f[COL.JML_TGK_YUR - 1] || v[COL.JML_TGK_YUR - 1]]); yOut.push([f[COL.JML_TGK_CARUMAN - 1] || v[COL.JML_TGK_CARUMAN - 1]]); continue; }
 
+      if (n(v[COL.KADAR - 1]) > 0) kadarWujud.push(v[COL.KADAR - 1]);
       // X: bayaran
       const xF = f[COL.BAYARAN_SEMASA - 1];
       let asas = n(v[COL.BAYARAN_SEMASA - 1]);
@@ -88,6 +88,9 @@ function sediakanSistem_() {
     sh.getRange(2, COL.JML_TGK_CARUMAN, nr, 1).setValues(yOut);
     lapor.tab[tab] = { baris:nr, formulaBayaranDipasang:xBaru, slotSemasaFormula:slotBaru, jumlahDiseragamkan:qyBaru };
   });
+
+  // Senarai pilihan kadar: jika belum ada, isi daripada kadar sedia ada dalam F1–F5
+  if (getSetting_('PILIHAN_KADAR', '') === '' && kadarWujud.length) { setSetting_('PILIHAN_KADAR', parsePilihanKadar_(kadarWujud).join(',')); lapor.pilihanKadar = pilihanKadar_(); }
 
   let sem = ss.getSheetByName(SHEET_SEMAKAN);
   if (!sem) sem = ss.insertSheet(SHEET_SEMAKAN);

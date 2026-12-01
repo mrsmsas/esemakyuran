@@ -162,7 +162,7 @@ console.log('\n[Pelajar: tambah / import / edit]');
     const before = env.ss.getSheetByName('F1').getLastRow();
     const r = env.call('semakImport', ad, rows);
     assert.strictEqual(r.sah, 1); assert.strictEqual(r.ralat.length, 4); assert.ok(!r.bolehImport);
-    assert.ok(r.ralat.some(x => /sudah wujud/.test(x.mesej)) && r.ralat.some(x => /12 digit/.test(x.mesej)) && r.ralat.some(x => /berulang/.test(x.mesej)) && r.ralat.some(x => /Kadar caruman tiada/.test(x.mesej)));
+    assert.ok(r.ralat.some(x => /sudah wujud/.test(x.mesej)) && r.ralat.some(x => /12 digit/.test(x.mesej)) && r.ralat.some(x => /berulang/.test(x.mesej)) && r.ralat.some(x => /Kadar caruman kosong/.test(x.mesej)));
     assert.strictEqual(env.ss.getSheetByName('F1').getLastRow(), before);
   });
   test('Import dengan ralat: BATAL SEMUA (atomik)', () => {
@@ -170,9 +170,24 @@ console.log('\n[Pelajar: tambah / import / edit]');
     const r = env.call('importPelajar', ad, [baik('AK270001', '100000000011'), baik('M0501', '100000000012')]);
     assert.ok(!r.success); assert.strictEqual(env.ss.getSheetByName('F1').getLastRow(), before);
   });
-  test('Tetapan kadar + import sah: baris + formula betul; baki = kadar × bulan', () => {
-    assert.ok(env.call('simpanTetapan', ad, { bulan: 11, kadar: { F1: 90 } }).success);
-    const r = env.call('importPelajar', ad, [baik('AK270001', '100000000011', { kadar: '', yuranDaftar: 100 }), baik('AK270002', '100000000012', { tingkatan: 3 })]);
+  test('Sediakan Sistem: senarai pilihan kadar diisi daripada kadar sedia ada (60, 80, 100)', () => {
+    assert.deepStrictEqual(J(env.call('getPilihanKadar', login(env, 'kerani1'))), [60, 80, 100]);
+    assert.deepStrictEqual(J(env.call('getTetapan', ad).pilihanKadar), [60, 80, 100]);
+  });
+  test('Tetapan: senarai pilihan kadar disimpan (disusun, pendua dibuang); tidak sah/kosong ditolak; Kerani tidak boleh ubah', () => {
+    assert.ok(env.call('simpanTetapan', ad, { bulan: 11, pilihanKadar: '100, 60,80 ,90,80' }).success);
+    assert.deepStrictEqual(J(env.call('getTetapan', ad).pilihanKadar), [60, 80, 90, 100]);
+    assert.ok(!env.call('simpanTetapan', ad, { bulan: 11, pilihanKadar: '80, abc' }).success);
+    assert.ok(!env.call('simpanTetapan', ad, { bulan: 11, pilihanKadar: ' ' }).success);
+    assert.deepStrictEqual(J(env.call('getTetapan', ad).pilihanKadar), [60, 80, 90, 100]);
+    assert.throws(() => env.call('simpanTetapan', login(env, 'kerani1'), { bulan: 11, pilihanKadar: '1' }), /kebenaran/);
+  });
+  test('Import: kadar mesti daripada senarai pilihan', () => {
+    const r = env.call('semakImport', ad, [baik('AK270009', '100000000019', { kadar: 75 })]);
+    assert.ok(!r.bolehImport && /tiada dalam senarai/.test(r.ralat[0].mesej));
+  });
+  test('Import sah: baris + formula betul; baki = kadar × bulan', () => {
+    const r = env.call('importPelajar', ad, [baik('AK270001', '100000000011', { kadar: 90, yuranDaftar: 100 }), baik('AK270002', '100000000012', { tingkatan: 3 })]);
     assert.ok(r.success, r.message); assert.deepStrictEqual(J(r.kiraan), { F1: 1, F3: 1 });
     near(cell(env, 'F1', 'AK270001', K), 90); near(cell(env, 'F1', 'AK270001', W), 990); near(cell(env, 'F1', 'AK270001', Z), 990);
     near(cell(env, 'F1', 'AK270001', TCR[0]), 990, 'slot tahun semasa F1'); near(cell(env, 'F1', 'AK270001', TYR[0]), 100); near(cell(env, 'F1', 'AK270001', 17), 100);
@@ -192,6 +207,21 @@ console.log('\n[Pelajar: tambah / import / edit]');
     const aud = env.ss.getSheetByName('Audit').getDataRange().getValues();
     assert.ok(aud.some(a => a[2] === 'EDIT_PELAJAR' && a[3] === 'F5 M0501'));
   });
+  test('Kadar setiap pelajar (dropdown): Kerani boleh tetapkan; baki dikira semula; audit direkod', () => {
+    const kr = login(env, 'kerani1');
+    const r = env.call('tetapkanKadar', kr, 'F1', 'M0101', 100);
+    assert.ok(r.success, r.message); near(cell(env, 'F1', 'M0101', K), 100); near(cell(env, 'F1', 'M0101', W), 1100); near(r.student.yuran.kadarCaruman, 100);
+    const aud = env.ss.getSheetByName('Audit').getDataRange().getValues();
+    assert.ok(aud.some(a => a[2] === 'KADAR_PELAJAR' && a[3] === 'F1 M0101'));
+    assert.ok(!env.call('tetapkanKadar', kr, 'F1', 'M0101', 75).success, 'tiada dalam senarai');
+    assert.ok(!env.call('tetapkanKadar', kr, 'F1', 'M0101', '').success, 'kosong');
+    assert.ok(!env.call('tetapkanKadar', kr, 'F1', 'TIADA', 80).success, 'pelajar tiada');
+    near(cell(env, 'F1', 'M0101', K), 100);
+    const p = env.call('loginParent', 'F1', 'M0101');
+    assert.throws(() => env.call('tetapkanKadar', p.token, 'F1', 'M0101', 80), /Sesi tamat/);
+    assert.ok(env.call('kemasKiniPelajar', ad, 'F1', 'M0101', { kadar: 80 }).success); near(cell(env, 'F1', 'M0101', K), 80);
+    assert.ok(!env.call('kemasKiniPelajar', ad, 'F1', 'M0101', { kadar: 85 }).success);
+  });
   test('Templat CSV mengandungi semua lajur', () => assert.ok(env.call('getTemplateCsv', ad).startsWith('NAMA,NO. KP,NO. MAKTAB')));
 }
 
@@ -205,12 +235,10 @@ console.log('\n[Naik tingkatan]');
   const snap = {};
   ['F5:M0501', 'F5:M0502', 'F4:M0401', 'F4:M0402', 'F3:M0301', 'F2:M0201', 'F1:M0101'].forEach(k => { const [t, m] = k.split(':'); snap[m] = { baki: cell(env, t, m, Z), y: cell(env, t, m, Y), q: cell(env, t, m, 17), slot: cell(env, t, m, TCR[+t[1] - 1]) }; });
 
-  test('Semakan: dihalang jika kadar tahun baharu belum ditetapkan', () => {
+  test('Semakan: amaran bahawa kadar setiap pelajar dibawa tanpa perubahan (tidak menghalang)', () => {
     const p = env.call('semakNaikTingkatan', ad);
-    assert.ok(!p.boleh && p.isu.some(i => /Kadar caruman F5/.test(i.mesej)));
-    assert.ok(!env.call('jalankanNaikTingkatan', ad, 'NAIK 2027').success);
+    assert.ok(p.boleh && p.isu.some(i => i.tahap === 'AMARAN' && /dibawa ke 2027 tanpa perubahan/.test(i.mesej)));
   });
-  env.call('simpanTetapan', ad, { bulan: 11, kadar: { F1: 70, F2: 75, F3: 85, F4: 90, F5: 100 } });
   test('Semakan: ringkasan & amaran betul (mismatch dikesan)', () => {
     const p = env.call('semakNaikTingkatan', ad);
     assert.ok(p.boleh); assert.strictEqual(p.arkib, 'F5 2026'); assert.strictEqual(p.tahunBaru, 2027);
@@ -230,26 +258,28 @@ console.log('\n[Naik tingkatan]');
     near(cell(env, 'F5 2026', 'M0501', Z), 0);
     assert.strictEqual(env.ss.getSheetByName('Tetapan').cell(1, 2), 2027);
   });
-  test('F4 -> F5: tunggakan 2026 yang belum dijelas dibekukan pada lajur 2026; tahun baharu bermula dari kadar baharu', () => {
+  test('F4 -> F5: tunggakan 2026 yang belum dijelas dibekukan pada lajur 2026; kadar pelajar dikekalkan, staf tukar melalui dropdown', () => {
     assert.ok(find(env, 'F5', 'M0401') > 0 && find(env, 'F5', 'M0501') < 0);
     near(cell(env, 'F5', 'M0401', TCR[3]), 880, 'tunggakan 2026 (slot F4)');
     assert.strictEqual(env.ss.getSheetByName('F5').f[find(env, 'F5', 'M0401') - 1][TCR[3] - 1], '', 'nilai tetap, bukan formula');
+    near(cell(env, 'F5', 'M0401', K), 80, 'kadar dikekalkan'); near(cell(env, 'F5', 'M0401', W), 880);
+    assert.ok(env.call('tetapkanKadar', kr, 'F5', 'M0401', 100).success);
     near(cell(env, 'F5', 'M0401', K), 100); near(cell(env, 'F5', 'M0401', W), 1100); near(cell(env, 'F5', 'M0401', X), 0);
     near(cell(env, 'F5', 'M0401', TCR[4]), 1100, 'slot 2027'); near(cell(env, 'F5', 'M0401', Y), 880 + 1100);
     near(cell(env, 'F5', 'M0401', TYR[3]), 60, 'yuran pendaftaran 2026 dibawa'); near(cell(env, 'F5', 'M0401', 17), 60);
     assert.strictEqual(cell(env, 'F5', 'M0401', 8), 5);
   });
   test('PENGGABUNGAN: semua tunggakan jadi SATU jumlah pada lajur 2026; lajur tahun lama dikosongkan; pecahan disimpan', () => {
-    near(cell(env, 'F4', 'M0301', TCR[2]), 130); [0, 1, 3, 4].forEach(k => near(cell(env, 'F4', 'M0301', TCR[k]), k === 3 ? 90 * 11 : 0, 'slot caruman ' + k));
+    near(cell(env, 'F4', 'M0301', TCR[2]), 130); [0, 1, 3, 4].forEach(k => near(cell(env, 'F4', 'M0301', TCR[k]), k === 3 ? 100 * 11 : 0, 'slot caruman ' + k));
     near(cell(env, 'F4', 'M0301', TYR[2]), 15); near(cell(env, 'F4', 'M0301', TYR[0]), 0); near(cell(env, 'F4', 'M0301', 17), 15, 'jumlah yuran = 15');
-    near(cell(env, 'F4', 'M0301', Y), 130 + 990, 'jumlah tunggakan caruman = 130 (hingga 2026) + 990 (2027), tiada pengiraan berganda');
+    near(cell(env, 'F4', 'M0301', Y), 130 + 1100, 'jumlah tunggakan caruman = 130 (hingga 2026) + 1100 (2027, kadar dikekalkan), tiada pengiraan berganda');
     const snapRows = env.ss.getSheetByName('Rekod Tahunan').getDataRange().getValues(); const d = snapRows.find(r => r[1] === 'M0301');
     assert.ok(String(d[10]).includes('2024:30') && String(d[10]).includes('2026:100'), d[10]); assert.ok(String(d[11]).includes('2024:10') && String(d[11]).includes('2026:5'), d[11]);
     assert.ok(J(env.call('semakNaikTingkatan', ad)).arkib === 'F5 2027');
   });
   test('Paparan ibu bapa kekal sama: jadual tunggakan masih mengikut tahun; 2026 = jumlah hingga 2026', () => {
     const p = env.call('loginParent', 'F4', 'M0301'); assert.ok(p.success);
-    assert.deepStrictEqual(J(p.student.yuran.tgrCaruman), [0, 0, 130, 990, 0]); assert.strictEqual(p.student.yuran.jmlTgrCaruman, 1120);
+    assert.deepStrictEqual(J(p.student.yuran.tgrCaruman), [0, 0, 130, 1100, 0]); assert.strictEqual(p.student.yuran.jmlTgrCaruman, 1230);
     assert.deepStrictEqual(J(p.student.labelTahunCaruman).map(x => (String(x).match(/\d{4}/) || [])[0]), ['2024', '2025', '2026', '2027', '2028']);
   });
   test('Bayaran tahun lepas tidak boleh dibatal / disunting selepas naik tingkatan', () => {
@@ -259,7 +289,7 @@ console.log('\n[Naik tingkatan]');
   test('Nilai mismatch (500) dibawa seperti dipaparkan, bukan dipaksa jadi 880', () => near(cell(env, 'F5', 'M0402', TCR[3]), 500));
   test('Semua tab aktif anjak +1: pelajar lama kekal pada tahun yang betul, pengepala sepadan', () => {
     near(cell(env, 'F4', 'M0301', TCR[2]), snap.M0301.slot + 30, 'DAUD slot 2026 (F3->F4) = 100 + 30 digabung');
-    near(cell(env, 'F4', 'M0301', TCR[3]), 90 * 11 - 0, 'DAUD slot 2027');
+    near(cell(env, 'F4', 'M0301', TCR[3]), 100 * 11 - 0, 'DAUD slot 2027');
     near(cell(env, 'F2', 'M0101', TCR[0]), snap.M0101.slot, 'FARID slot 2026 (F1->F2)');
     assert.strictEqual(env.ss.getSheetByName('F1').getLastRow(), 1, 'F1 dikosongkan');
     const h5 = env.ss.getSheetByName('F5').getRange(1, 1, 1, 26).getValues()[0];
@@ -386,8 +416,8 @@ console.log('\n[Kad rekod bayaran]');
   });
   test('KAD TAHUN 2026 SAMA sebelum & selepas naik tingkatan (gambar tahunan + lejar)', () => {
     const rujukan = { M0502: kad('M0502', 'F5', 2026, 0).jadual[0], M0501: kad('M0501', 'F5', 2026, 0).jadual[0], M0401: kad('M0401', 'F4', 2026, 0).jadual[0], M0301: kad('M0301', 'F3', 2026, 0).jadual[0] };
-    env.call('simpanTetapan', ad, { bulan: 11, kadar: { F1: 70, F2: 75, F3: 85, F4: 90, F5: 100 } });
     assert.ok(env.call('jalankanNaikTingkatan', ad, 'NAIK 2027').success);
+    assert.ok(env.call('tetapkanKadar', kr, 'F5', 'M0401', 100).success);
     assert.ok(env.ss.getSheetByName('Rekod Tahunan').getLastRow() > 5);
     const tab = { M0502: 'F5 2026', M0501: 'F5 2026', M0401: 'F5', M0301: 'F4' };
     Object.keys(rujukan).forEach(m => assert.deepStrictEqual(kad(m, tab[m], 2026, 0).jadual[0], rujukan[m], 'kad ' + m));
