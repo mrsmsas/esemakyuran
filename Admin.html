@@ -70,7 +70,7 @@
           <b>Kad Rekod Bayaran (salinan fail akhir tahun)</b>
           <label>Jadual kiri <input type="number" id="kadKiri" placeholder="tahun" min="2000" max="2100"></label>
           <label>Jadual kanan <input type="number" id="kadKanan" placeholder="tahun" min="2000" max="2100"></label>
-          <button class="btn btn-gold btn-sm" id="btnKad" onclick="printKad()">🗂 Cetak Kad Rekod (0)</button>
+          <button class="btn btn-gold btn-sm" id="btnKad" onclick="printKad()">🗂 Pratonton &amp; Cetak Kad (0)</button>
           <span class="hint" style="margin:0">Kosongkan tahun untuk jadual kosong (tulis tangan). Dicetak A4 landskap melalui pelayar.</span>
         </div>
         <div id="tableWrap"><div class="loader">Memuatkan data...</div></div>
@@ -83,12 +83,26 @@
         <h2>Lejar Bayaran</h2>
         <div class="filter-grid">
           <div><div class="field-label">Carian (nama / no. maktab)</div><input type="text" id="lejarQ" oninput="debounceLejar()"></div>
+          <div><div class="field-label">Dari tarikh bayaran</div><input type="date" id="lejarDari" onchange="loadLejar()"></div>
+          <div><div class="field-label">Hingga tarikh bayaran</div><input type="date" id="lejarHingga" onchange="loadLejar()"></div>
+          <div><div class="field-label">Jenis</div>
+            <select id="lejarJenis" onchange="loadLejar()"><option value="">Semua</option><option value="CARUMAN">Caruman</option><option value="YURAN">Yuran pendaftaran</option></select></div>
           <div><div class="field-label">Status</div>
-            <select id="lejarStatus" onchange="loadLejar()"><option value="">Semua</option><option value="AKTIF">Aktif</option><option value="BATAL">Dibatalkan</option></select></div>
+            <select id="lejarStatus" onchange="loadLejar()"><option value="AKTIF" selected>Aktif</option><option value="BATAL">Dibatalkan</option><option value="">Semua</option></select></div>
           <div><div class="field-label">Tahun</div><input type="number" id="lejarTahun" placeholder="cth 2027" onchange="loadLejar()"></div>
+          <div><div class="field-label">Dikey-in oleh</div><input type="text" id="lejarOleh" placeholder="username" onchange="loadLejar()"></div>
           <div style="align-self:end"><button class="btn btn-gold btn-sm" onclick="loadLejar()">↺ Muat Semula</button></div>
         </div>
-        <p class="hint">Paparan 500 rekod terkini. Kerani hanya boleh membatalkan bayaran sendiri dalam masa 24 jam; Admin boleh membatalkan mana-mana.</p>
+        <div class="toolbar">
+          <div class="info" id="lejarInfo"></div>
+          <div class="actions">
+            <button class="btn btn-outline btn-sm" style="color:var(--navy)" onclick="lejarPilihSemua(true)">Pilih Semua</button>
+            <button class="btn btn-outline btn-sm" style="color:var(--navy)" onclick="lejarPilihSemua(false)">Kosongkan</button>
+            <button class="btn btn-outline btn-sm" style="color:var(--navy)" onclick="lejarCsv()">⬇ CSV</button>
+            <button class="btn btn-gold btn-sm" id="btnLejarKad" onclick="lejarKad()">🗂 Kad Rekod Pelajar Terpilih (0)</button>
+            <button class="btn btn-outline btn-sm" id="btnLejarBatal" style="color:var(--danger)" onclick="lejarBatalPilih()">Batal Terpilih (0)</button>
+          </div>
+        </div>
         <div id="lejarWrap"><div class="loader">Memuatkan...</div></div>
       </div>
     </section>
@@ -149,7 +163,7 @@
       <div class="card">
         <h2>Naik Tingkatan Akhir Tahun</h2>
         <p class="hint">F5 disimpan sebagai tab arkib (cth. <b>F5 2026</b>) dan kekal boleh dicari; F4→F5, F3→F4, F2→F3, F1→F2; F1 dikosongkan untuk kemasukan baharu.
-          Tunggakan tahun semasa yang belum dijelaskan dibekukan pada lajur tahun itu. <b>Salinan sandaran penuh dibuat dahulu secara automatik.</b></p>
+          Semua tunggakan digabung menjadi <b>satu jumlah</b> pada lajur tahun yang berakhir; sistem seterusnya hanya membaca jumlah itu. <b>Salinan sandaran penuh dibuat dahulu secara automatik.</b></p>
         <button class="btn btn-gold btn-sm" onclick="semakNaikUI()">1. Semak (tiada apa diubah)</button>
         <div id="naikPreview"></div>
         <div id="naikRun" class="hidden">
@@ -213,9 +227,10 @@
     <div id="modalBaki" class="hint" style="margin-bottom:10px"></div>
     <div class="field-label">Jenis Bayaran</div>
     <select id="jenisBayaran" onchange="refreshTahunOpt()"></select>
-    <div id="tahunWrap"><div class="field-label">Pilih Tempoh</div><select id="tahunTunggakan"></select></div>
+    <div id="tahunWrap"><div class="field-label">Tempoh Yuran Pendaftaran</div><select id="tahunTunggakan"></select></div>
     <div class="field-label">Jumlah Bayaran (RM)</div>
-    <input type="number" id="jumlahBayaran" placeholder="0.00" step="0.01" min="0">
+    <input type="number" id="jumlahBayaran" placeholder="0.00" step="0.01" min="0" oninput="refreshTahunOpt()">
+    <div id="payPlan" class="plan"></div>
     <div class="field-label">Tarikh Bayaran</div>
     <input type="date" id="tarikhBayaran">
     <div class="field-label">No. Resit / Kaedah (cth. R12345, MARAeps)</div>
@@ -227,6 +242,39 @@
       <button class="btn btn-outline" style="flex:1" onclick="closeModal('paymentModal')">Batal</button>
       <button class="btn btn-primary" style="flex:1" id="btnPay" onclick="submitPayment(false)">Simpan Bayaran</button>
     </div>
+  </div>
+</div>
+
+<!-- ===== MODAL: SUNTING BAYARAN (LEJAR) ===== -->
+<div id="lejarEditModal" class="modal-overlay">
+  <div class="modal-box">
+    <h2 style="margin-top:0;color:var(--navy)">Sunting Bayaran</h2>
+    <div id="leWho" style="font-weight:700;font-size:13px"></div>
+    <div id="leBreak" class="hint" style="margin-bottom:10px"></div>
+    <div class="field-label">Jumlah Bayaran (RM) — jika diubah, peruntukan dikira semula (tunggakan lama dahulu)</div>
+    <input type="number" id="le_jumlah" step="0.01" min="0">
+    <div class="field-label">Tarikh Bayaran</div><input type="date" id="le_tarikh">
+    <div class="field-label">No. Resit / Kaedah</div><input type="text" id="le_resit" maxlength="40">
+    <div class="field-label">Catatan</div><input type="text" id="le_catatan">
+    <div id="leMsg" class="msg"></div>
+    <div style="display:flex;gap:10px;margin-top:12px">
+      <button class="btn btn-outline" style="flex:1" onclick="closeModal('lejarEditModal')">Batal</button>
+      <button class="btn btn-primary" style="flex:1" onclick="submitLejarEdit(false)">Simpan</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== PRATONTON KAD REKOD (sebelum cetak / simpan PDF) ===== -->
+<div id="kadPreview" class="modal-overlay prev-overlay">
+  <div class="prev-box">
+    <div class="prev-bar">
+      <b id="prevTajuk">Pratonton Kad Rekod Bayaran</b>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-gold btn-sm" onclick="cetakKad()">🖨 Cetak / Simpan PDF</button>
+        <button class="btn btn-outline btn-sm" style="color:var(--navy)" onclick="tutupKad()">Tutup</button>
+      </div>
+    </div>
+    <div id="kadPrevBody"></div>
   </div>
 </div>
 
@@ -400,7 +448,7 @@
     $('countInfo').innerHTML = 'Dipaparkan: <b>'+visibleRows.length+'</b> pelajar ('+owing+' ada tunggakan) &nbsp;|&nbsp; Dipilih: <b>'+selected.size+'</b>';
     $('btnBulk').textContent = '🖨 Cetak Surat Terpilih ('+selected.size+')';
     $('btnBulk').disabled = selected.size === 0;
-    $('btnKad').textContent = '🗂 Cetak Kad Rekod ('+selected.size+')';
+    $('btnKad').textContent = '🗂 Pratonton & Cetak Kad ('+selected.size+')';
     $('btnKad').disabled = selected.size === 0;
   }
   function toggleRow(k, on) { if (on) selected.add(k); else selected.delete(k); renderTable(); }
@@ -463,6 +511,7 @@
     let nota = [];
     if (t.tunggakanTahun !== '' && t.tunggakanTahun != null) nota.push('Jumlah tunggakan caruman tahun ini: <b>RM '+wang(t.tunggakanTahun)+'</b>');
     if (t.asasLama > 0) nota.push('Termasuk bayaran sebelum sistem eYuran: RM '+wang(t.asasLama)+' (tarikh/resit tiada dalam sistem)');
+    if (t.bawaanLebih > 0) nota.push('Bayaran tunggakan terdahulu: RM '+wang(t.bawaanLebih));
     if (t.lebihan > 0) nota.push('Lebihan bayaran: RM '+wang(t.lebihan));
     return `<div class="kj"><table class="kt">
       <tr class="kth"><td colspan="3">TAHUN : <b>${esc(t.tahun)}</b></td><td colspan="2">KADAR CARUMAN : RM <b>${wang(t.kadar)}</b></td></tr>
@@ -492,75 +541,84 @@
       <div class="k-jadual">${jadualKad(k.jadual[0])}${jadualKad(k.jadual[1])}</div>
     </section>`;
   }
-  async function printKad() {
+  function printKad() {
     const chosen = allStudents.filter(s => selected.has(keyOf(s)));
     if (!chosen.length) { alert('Sila pilih sekurang-kurangnya seorang pelajar.'); return; }
-    const kiri = parseInt($('kadKiri').value, 10) || 0, kanan = parseInt($('kadKanan').value, 10) || 0;
-    if (!confirm('Cetak '+chosen.length+' Kad Rekod Bayaran (satu helaian A4 landskap setiap pelajar)?\nJadual kiri: '+(kiri||'kosong')+' | kanan: '+(kanan||'kosong'))) return;
     chosen.sort((a,b) => String(a.tab).localeCompare(String(b.tab)) ||
       String(a.maklumatDiri.kelas||'').localeCompare(String(b.maklumatDiri.kelas||''),'ms') ||
       String(a.maklumatDiri.nama||'').localeCompare(String(b.maklumatDiri.nama||''),'ms'));
-    const prog = $('bulkProgress'), btn = $('btnKad');
-    btn.disabled = true; prog.classList.add('show');
+    bukaKad(chosen.map(s => ({ tab:s.tab, noMaktab:s.maklumatDiri.noMaktab, nama:s.maklumatDiri.nama })));
+  }
+  let kadCetakHtml = '';
+  // items: [{ tab, noMaktab }] -> sediakan kad, papar PRATONTON dahulu; cetak hanya selepas pengguna menekan "Cetak"
+  async function bukaKad(items) {
+    if (!items.length) return;
+    const kiri = parseInt($('kadKiri').value, 10) || 0, kanan = parseInt($('kadKanan').value, 10) || 0;
+    const prog = $('bulkProgress'); prog.classList.add('show'); prog.style.display = 'block'; prog.className = 'progress show';
     let kad = [], logo = '', skipped = [];
     try {
-      for (let i = 0; i < chosen.length; i += BULK_CHUNK) {
-        prog.textContent = 'Menyediakan kad: '+kad.length+' / '+chosen.length+'...';
-        const items = chosen.slice(i, i + BULK_CHUNK).map(s => ({ tab:s.tab, noMaktab:s.maklumatDiri.noMaktab }));
-        const res = await gs('getKadRekod', cToken, items, kiri, kanan);
-        if (!res.success) { alert(res.message); prog.classList.remove('show'); updateCounts(); return; }
+      for (let i = 0; i < items.length; i += BULK_CHUNK) {
+        prog.textContent = 'Menyediakan kad: '+kad.length+' / '+items.length+'...';
+        const res = await gs('getKadRekod', cToken, items.slice(i, i + BULK_CHUNK).map(x => ({ tab:x.tab, noMaktab:x.noMaktab })), kiri, kanan);
+        if (!res.success) { alert(res.message); prog.classList.remove('show'); return; }
         kad = kad.concat(res.kad); logo = logo || res.logo; skipped = skipped.concat(res.skipped || []);
       }
-      $('printArea').innerHTML = kad.map((k, i) => kadHtml(k, logo, i === kad.length - 1)).join('');
-      prog.textContent = kad.length + ' kad sedia dicetak.' + (skipped.length ? ' Dilangkau (data berubah): '+skipped.join(', ')+'.' : '') + ' Pilih "Simpan sebagai PDF" atau pencetak anda.';
-      setTimeout(() => window.print(), 200);
+      kadCetakHtml = kad.map((k, i) => kadHtml(k, logo, i === kad.length - 1)).join('');
+      $('kadPrevBody').innerHTML = kad.map(k => '<div class="kad-sheet">' + kadHtml(k, logo, true) + '</div>').join('');
+      $('prevTajuk').textContent = 'Pratonton — ' + kad.length + ' kad (jadual kiri: ' + (kiri||'kosong') + ', kanan: ' + (kanan||'kosong') + ')' + (skipped.length ? ' — dilangkau: ' + skipped.join(', ') : '');
+      prog.classList.remove('show'); prog.style.display = '';
+      $('kadPreview').classList.add('show');
     } catch (err) {
       if (!onSessionError(err)) { prog.classList.remove('show'); alert('Ralat: '+err.message); }
-    } finally { updateCounts(); }
+    }
   }
+  function cetakKad() { $('printArea').innerHTML = kadCetakHtml; setTimeout(() => window.print(), 150); }
+  function tutupKad() { $('kadPreview').classList.remove('show'); $('kadPrevBody').innerHTML = ''; kadCetakHtml = ''; }
   window.addEventListener('afterprint', () => { const a = $('printArea'); if (a) a.innerHTML = ''; });
 
   // ================= REKOD BAYARAN =================
+  const tunggakanLama = s => s.yuran.tgrCaruman.reduce((a, v, i) => a + ((s.aktif && i === s.slotSemasa) ? 0 : Math.max(0, v)), 0);
   function openPay(k) {
     const s = findByKey(k); if (!s) return;
     payStudent = s;
     $('modalStudentName').textContent = s.maklumatDiri.nama + ' (' + s.maklumatDiri.noMaktab + ') — ' + (s.aktif ? 'Tingkatan ' + s.tab.slice(1) : s.tabLabel);
-    $('modalBaki').textContent = s.aktif ? 'Baki caruman semasa: ' + RM(s.yuran.baki) + ' | Jumlah tunggakan: ' + RM(tgk(s)) : 'Pelajar tamat — jumlah tunggakan: ' + RM(tgk(s));
+    $('modalBaki').textContent = (s.aktif ? 'Baki tahun semasa: ' + RM(s.yuran.baki) + ' | ' : '') + 'Tunggakan lama: ' + RM(tunggakanLama(s)) + ' | Yuran pendaftaran belum bayar: ' + RM(s.yuran.jmlTgrYuran);
     $('jumlahBayaran').value = ''; $('catatanBayaran').value = ''; $('noResit').value = ''; $('tarikhBayaran').value = hariIni(); $('modalMsg').style.display = 'none';
-    $('jenisBayaran').innerHTML =
-      (s.aktif ? '<option value="CARUMAN_SEMASA">Wang Caruman Tahun Semasa</option>' : '') +
-      '<option value="TGR_CARUMAN">Tunggakan Wang Caruman (tahun lepas)</option><option value="TGR_YURAN">Tunggakan Yuran Pendaftaran</option>';
+    $('jenisBayaran').innerHTML = '<option value="CARUMAN">Caruman — tunggakan lama dahulu, baki ke tahun semasa</option><option value="TGR_YURAN">Yuran Pendaftaran</option>';
     refreshTahunOpt();
     $('paymentModal').classList.add('show');
   }
+  // Pelan peruntukan (pratonton) — sama dengan logik pelayan
   function refreshTahunOpt() {
-    const s = payStudent, jenis = $('jenisBayaran').value;
-    if (!s || jenis === 'CARUMAN_SEMASA') { $('tahunWrap').classList.add('hidden'); return; }
-    $('tahunWrap').classList.remove('hidden');
-    const labs = jenis === 'TGR_YURAN' ? s.labelTahunYuran : s.labelTahunCaruman;
-    const amts = jenis === 'TGR_YURAN' ? s.yuran.tgrYuran : s.yuran.tgrCaruman;
-    const opts = [];
-    labs.forEach((l, i) => {
-      if (jenis === 'TGR_CARUMAN' && i === s.slotSemasa) return;      // tahun semasa dibayar melalui "Caruman Semasa"
-      if (!(amts[i] > 0)) return;
-      const yr = (String(l).match(/\d{4}/)||[l])[0];
-      opts.push(`<option value="${i}">${esc(yr)} — baki ${RM(amts[i])}</option>`);
-    });
-    $('tahunTunggakan').innerHTML = opts.length ? opts.join('') : '<option value="">(tiada tunggakan)</option>';
+    const s = payStudent, jenis = $('jenisBayaran').value, jml = parseFloat($('jumlahBayaran').value) || 0;
+    $('tahunWrap').classList.toggle('hidden', jenis !== 'TGR_YURAN');
+    if (!s) return;
+    if (jenis === 'TGR_YURAN') {
+      const opts = [];
+      s.labelTahunYuran.forEach((l, i) => { const a = s.yuran.tgrYuran[i]; if (a > 0) opts.push(`<option value="${i}">${esc((String(l).match(/\d{4}/)||[l])[0])} — baki ${RM(a)}</option>`); });
+      $('tahunTunggakan').innerHTML = opts.length ? opts.join('') : '<option value="">(tiada tunggakan)</option>';
+      $('payPlan').innerHTML = ''; return;
+    }
+    let baki = jml, lama = 0; const bhg = [];
+    s.yuran.tgrCaruman.forEach((v, i) => { if ((s.aktif && i === s.slotSemasa) || v <= 0 || baki <= 0) return; const t = Math.min(v, baki); lama += t; baki -= t; });
+    $('payPlan').innerHTML = jml > 0 ? 'Peruntukan: <b>' + RM(lama) + '</b> ke tunggakan lama' + (s.aktif ? ' + <b>' + RM(Math.max(0, baki)) + '</b> ke tahun semasa' : '') +
+      (!s.aktif && baki > 0.004 ? ' <span class="amaran-t">⚠ melebihi tunggakan</span>' : '') : '';
   }
   function submitPayment(sahkan) {
     const s = payStudent, jenis = $('jenisBayaran').value;
     const jumlah = $('jumlahBayaran').value;
     if (!jumlah || Number(jumlah) <= 0) { showMsg('modalMsg','Sila masukkan jumlah bayaran yang sah.','error'); return; }
-    if (jenis !== 'CARUMAN_SEMASA' && $('tahunTunggakan').value === '') { showMsg('modalMsg','Tiada tunggakan untuk dibayar.','error'); return; }
+    if (jenis === 'TGR_YURAN' && $('tahunTunggakan').value === '') { showMsg('modalMsg','Tiada yuran pendaftaran untuk dibayar.','error'); return; }
     $('btnPay').disabled = true;
-    gs('rekodBayaran', cToken, s.tab, s.maklumatDiri.noMaktab, jenis, jenis === 'CARUMAN_SEMASA' ? '' : $('tahunTunggakan').value, jumlah, $('catatanBayaran').value, !!sahkan, $('tarikhBayaran').value, $('noResit').value)
+    gs('rekodBayaran', cToken, s.tab, s.maklumatDiri.noMaktab, jenis, jenis === 'TGR_YURAN' ? $('tahunTunggakan').value : '', jumlah, $('catatanBayaran').value, !!sahkan, $('tarikhBayaran').value, $('noResit').value)
       .then(res => {
         $('btnPay').disabled = false;
         if (res.perluSahkan) { if (confirm(res.message)) submitPayment(true); return; }
         if (!res.success) { showMsg('modalMsg', res.message, 'error'); return; }
-        const i = allStudents.findIndex(x => keyOf(x) === keyOf(s)); if (i > -1) allStudents[i] = res.student;
+        const i = allStudents.findIndex(x => keyOf(x) === keyOf(s));
+        if (i > -1) { const old = allStudents[i].maklumatDiri; allStudents[i] = res.student; allStudents[i].maklumatDiri.alamat = old.alamat; allStudents[i].maklumatDiri.telefon = old.telefon; }
         renderTable(); closeModal('paymentModal');
+        $('bulkProgress').textContent = res.message; $('bulkProgress').className = 'progress show';
       }).catch(err => { $('btnPay').disabled = false; if (!onSessionError(err)) showMsg('modalMsg','Ralat: '+err.message,'error'); });
   }
 
@@ -584,25 +642,80 @@
     }).catch(err => { if (!onSessionError(err)) showMsg('editMsg','Ralat: '+err.message,'error'); });
   }
 
-  // ================= LEJAR =================
+  // ================= LEJAR (pilih, sunting, batal) =================
+  let lejarRows = []; const lejarPilih = new Set(); let editEvt = null;
   function debounceLejar() { clearTimeout(lejarTimer); lejarTimer = setTimeout(loadLejar, 350); }
   function loadLejar() {
-    $('lejarWrap').innerHTML = '<div class="loader">Memuatkan...</div>';
-    gs('getLejar', cToken, { noMaktab:$('lejarQ').value, status:$('lejarStatus').value, tahun:$('lejarTahun').value }).then(rows => {
-      if (!rows.length) { $('lejarWrap').innerHTML = '<div class="loader">Tiada rekod.</div>'; return; }
-      const jn = { CARUMAN_SEMASA:'Caruman semasa', TGR_CARUMAN:'Tunggakan caruman', TGR_YURAN:'Tunggakan pendaftaran' };
-      $('lejarWrap').innerHTML = '<div class="table-scroll"><table><tr><th>Tarikh Bayaran</th><th>No. Resit</th><th>Nama</th><th>No. Maktab</th><th>Jenis</th><th class="num">Jumlah</th><th>Catatan</th><th>Oleh</th><th>Status</th><th></th></tr>' +
-        rows.map(r => `<tr class="${r.status==='BATAL'?'row-batal':''}"><td>${esc(r.tarikhBayaran || r.tarikh)}</td><td>${esc(r.noResit)}</td><td>${esc(r.nama)}</td><td>${esc(r.noMaktab)}</td>
-          <td>${esc(jn[r.jenis]||r.jenis)}${r.jenis!=='CARUMAN_SEMASA' && r.slot!=='' ? ' (slot '+(Number(r.slot)+1)+')' : ''} <span class="muted">${esc(r.tahun)}</span></td>
-          <td class="num">${RM(r.jumlah)}</td><td>${esc(r.catatan)}</td><td>${esc(r.oleh)}</td>
-          <td>${r.status==='BATAL' ? '<span class="badge badge-owe" title="'+esc(r.sebabBatal)+'">BATAL</span>' : '<span class="badge badge-ok">AKTIF</span>'}</td>
-          <td>${r.status==='AKTIF' ? '<button class="link-btn" data-id="'+esc(r.id)+'" onclick="batalUI(this.dataset.id)">Batal</button>' : ''}</td></tr>`).join('') + '</table></div>';
-    }).catch(err => { if (!onSessionError(err)) $('lejarWrap').innerHTML = '<div class="loader">Ralat: '+esc(err.message)+'</div>'; });
+    $('lejarWrap').innerHTML = '<div class="loader">Memuatkan...</div>'; lejarPilih.clear(); updateLejarInfo();
+    gs('getLejar', cToken, { noMaktab:$('lejarQ').value, status:$('lejarStatus').value, tahun:$('lejarTahun').value, jenis:$('lejarJenis').value,
+                              dari:$('lejarDari').value, hingga:$('lejarHingga').value, oleh:$('lejarOleh').value.trim() }).then(rows => { lejarRows = rows; renderLejar(); })
+      .catch(err => { if (!onSessionError(err)) $('lejarWrap').innerHTML = '<div class="loader">Ralat: '+esc(err.message)+'</div>'; });
   }
-  function batalUI(id) {
+  function renderLejar() {
+    if (!lejarRows.length) { $('lejarWrap').innerHTML = '<div class="loader">Tiada rekod.</div>'; updateLejarInfo(); return; }
+    const semua = lejarRows.every(r => lejarPilih.has(r.id));
+    $('lejarWrap').innerHTML = `<div class="table-scroll"><table><tr><th style="width:34px"><input type="checkbox" class="chk" ${semua?'checked':''} onchange="lejarPilihSemua(this.checked)"></th>
+      <th>Tarikh Bayaran</th><th>No. Resit</th><th>Nama</th><th>No. Maktab</th><th>Jenis</th><th class="num">Jumlah</th><th>Peruntukan</th><th>Catatan</th><th>Oleh</th><th>Status</th><th></th></tr>` +
+      lejarRows.map(r => {
+        const bhg = r.jenis === 'YURAN' ? 'Yuran pendaftaran' : [r.tunggakanLama > 0 ? 'Tunggakan lama ' + RM(r.tunggakanLama) : '', r.semasa > 0 ? 'Semasa ' + RM(r.semasa) : ''].filter(Boolean).join(' + ');
+        const aktif = r.status === 'AKTIF', on = lejarPilih.has(r.id);
+        return `<tr class="${r.status==='BATAL'?'row-batal':(on?'row-selected':'')}"><td><input type="checkbox" class="chk" data-id="${esc(r.id)}" ${on?'checked':''} onchange="lejarToggle(this.dataset.id,this.checked)"></td>
+          <td>${esc(r.tarikhBayaran)}</td><td>${esc(r.noResit)}</td><td>${esc(r.nama)}</td><td>${esc(r.noMaktab)}</td><td>${r.jenis==='YURAN'?'Yuran':'Caruman'} <span class="muted">${esc(r.tahun)}</span></td>
+          <td class="num"><b>${RM(r.jumlah)}</b></td><td class="muted">${esc(bhg)}</td><td>${esc(r.catatan)}</td><td>${esc(r.oleh)}</td>
+          <td>${aktif ? '<span class="badge badge-ok">AKTIF</span>' : '<span class="badge badge-owe" title="'+esc(r.sebabBatal)+'">BATAL</span>'}</td>
+          <td style="white-space:nowrap">${aktif ? '<button class="link-btn" data-id="'+esc(r.id)+'" onclick="lejarEdit(this.dataset.id)">Sunting</button> | <button class="link-btn" data-id="'+esc(r.id)+'" onclick="lejarBatal(this.dataset.id)">Batal</button>' : ''}</td></tr>`;
+      }).join('') + '</table></div>';
+    updateLejarInfo();
+  }
+  function updateLejarInfo() {
+    const jml = lejarRows.filter(r => r.status === 'AKTIF').reduce((a, r) => a + r.jumlah, 0);
+    $('lejarInfo').innerHTML = 'Rekod: <b>'+lejarRows.length+'</b> &nbsp;|&nbsp; Jumlah aktif: <b>'+RM(jml)+'</b> &nbsp;|&nbsp; Dipilih: <b>'+lejarPilih.size+'</b> <span class="muted">(paparan maksimum 500 terkini)</span>';
+    const kad = new Set(lejarRows.filter(r => lejarPilih.has(r.id)).map(r => r.tab + '|' + r.noMaktab)).size;
+    $('btnLejarKad').textContent = '🗂 Kad Rekod Pelajar Terpilih (' + kad + ')'; $('btnLejarKad').disabled = kad === 0;
+    const bt = lejarRows.filter(r => lejarPilih.has(r.id) && r.status === 'AKTIF').length;
+    $('btnLejarBatal').textContent = 'Batal Terpilih (' + bt + ')'; $('btnLejarBatal').disabled = bt === 0;
+  }
+  function lejarToggle(id, on) { if (on) lejarPilih.add(id); else lejarPilih.delete(id); renderLejar(); }
+  function lejarPilihSemua(on) { lejarRows.forEach(r => on ? lejarPilih.add(r.id) : lejarPilih.delete(r.id)); renderLejar(); }
+  function lejarBatal(id) {
     const sebab = prompt('Sebab pembatalan bayaran ini (wajib):'); if (sebab == null) return;
     gs('batalBayaran', cToken, id, sebab).then(res => { alert(res.message); if (res.success) { loadLejar(); loadAllStudents(); } })
       .catch(err => { if (!onSessionError(err)) alert('Ralat: '+err.message); });
+  }
+  async function lejarBatalPilih() {
+    const ids = lejarRows.filter(r => lejarPilih.has(r.id) && r.status === 'AKTIF').map(r => r.id);
+    if (!ids.length) return;
+    const sebab = prompt('Sebab pembatalan ' + ids.length + ' bayaran terpilih (wajib):'); if (sebab == null) return;
+    let ok = 0, gagal = [];
+    try { for (const id of ids) { const r = await gs('batalBayaran', cToken, id, sebab); if (r.success) ok++; else gagal.push(r.message); } }
+    catch (err) { if (onSessionError(err)) return; }
+    alert(ok + ' bayaran dibatalkan.' + (gagal.length ? '\nGagal: ' + gagal.join('; ') : '')); loadLejar(); loadAllStudents();
+  }
+  function lejarEdit(id) {
+    const r = lejarRows.find(x => x.id === id); if (!r) return; editEvt = r;
+    $('leWho').textContent = r.nama + ' (' + r.noMaktab + ')';
+    $('leBreak').textContent = (r.jenis === 'YURAN' ? 'Yuran pendaftaran' : 'Caruman: tunggakan lama ' + RM(r.tunggakanLama) + ' + tahun semasa ' + RM(r.semasa)) + ' — direkod oleh ' + r.oleh;
+    $('le_jumlah').value = r.jumlah; $('le_tarikh').value = r.tarikhIso || hariIni(); $('le_resit').value = r.noResit || ''; $('le_catatan').value = r.catatan || '';
+    $('leMsg').style.display = 'none'; $('lejarEditModal').classList.add('show');
+  }
+  function submitLejarEdit(sahkan) {
+    const r = editEvt;
+    gs('kemaskiniBayaran', cToken, r.id, { jumlah:$('le_jumlah').value, tarikhBayaran:$('le_tarikh').value, noResit:$('le_resit').value, catatan:$('le_catatan').value }, !!sahkan).then(res => {
+      if (res.perluSahkan) { if (confirm(res.message)) submitLejarEdit(true); return; }
+      if (!res.success) { showMsg('leMsg', res.message, 'error'); return; }
+      closeModal('lejarEditModal'); loadLejar(); loadAllStudents();
+    }).catch(err => { if (!onSessionError(err)) showMsg('leMsg','Ralat: '+err.message,'error'); });
+  }
+  function lejarCsv() {
+    const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const csv = ['Tarikh Bayaran,No. Resit,Nama,No. Maktab,Jenis,Tahun,Jumlah,Tunggakan Lama,Semasa,Catatan,Oleh,Status'].concat(
+      lejarRows.map(r => [r.tarikhBayaran, r.noResit, r.nama, r.noMaktab, r.jenis, r.tahun, r.jumlah, r.tunggakanLama, r.semasa, r.catatan, r.oleh, r.status].map(q).join(','))).join('\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type:'text/csv;charset=utf-8' })); a.download = 'lejar_bayaran.csv';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  }
+  function lejarKad() {
+    const m = {}; lejarRows.filter(r => lejarPilih.has(r.id)).forEach(r => { m[r.tab + '|' + r.noMaktab] = { tab:r.tab, noMaktab:r.noMaktab, nama:r.nama }; });
+    bukaKad(Object.values(m));
   }
 
   // ================= CSV / TAMPAL =================
@@ -685,7 +798,7 @@
     gs('semakNaikTingkatan', cToken).then(p => {
       naikOk = !!p.boleh; naikTeks = 'NAIK ' + p.tahunBaru; $('naikTeks').textContent = naikTeks;
       $('naikPreview').innerHTML = `<h3 class="sub-h">Ringkasan ${p.tahun} → ${p.tahunBaru}</h3>
-        <div class="table-scroll"><table><tr><th>Dari</th><th>Ke</th><th class="num">Bil. pelajar</th><th class="num">Tunggakan tahun semasa dibekukan</th></tr>` +
+        <div class="table-scroll"><table><tr><th>Dari</th><th>Ke</th><th class="num">Bil. pelajar</th><th class="num">Tunggakan digabung (semua tahun)</th></tr>` +
         p.ringkasan.map(r => `<tr><td>${esc(r.dari)}</td><td>${esc(r.ke)}</td><td class="num">${r.bil}</td><td class="num">${RM(r.tunggakanBawa)}</td></tr>`).join('') + '</table></div>' +
         (p.isu.length ? '<ul class="isu">' + p.isu.map(i => `<li class="${i.tahap==='RALAT'?'ralat':'amaran'}"><b>${i.tahap}</b> — ${esc(i.mesej)}</li>`).join('') + '</ul>' : '') +
         (naikOk ? '' : '<div class="msg error" style="display:block">Selesaikan semua RALAT dahulu sebelum meneruskan.</div>');

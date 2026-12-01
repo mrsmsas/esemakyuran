@@ -81,29 +81,50 @@ async function step(n, fn) { try { await fn(); ok(n); } catch (e) { ko(n, e); } 
     await p.fill('#minFilter', ''); await p.selectOption('#kelasFilter', '4 NILAM'); assert.strictEqual(await rows(p), 2);
     await p.click('text=Set Semula Penapis'); assert.strictEqual(await rows(p), 5);
   });
-  await step('Rekod bayaran caruman semasa: baki & jumlah tunggakan dikemas kini serta-merta', async () => {
+  await step('Rekod bayaran: pelan peruntukan dipaparkan (tunggakan lama dahulu) & jadual dikemas kini serta-merta', async () => {
     await p.fill('#searchInput', 'M0502'); assert.strictEqual(await rows(p), 1);
-    await p.click('#tableWrap >> text=Rekod'); await p.fill('#jumlahBayaran', '100'); await p.fill('#noResit', 'R100'); await p.fill('#tarikhBayaran', '2026-11-20'); await p.click('#btnPay');
+    await p.click('#tableWrap >> text=Rekod'); await p.fill('#jumlahBayaran', '100');
+    assert.ok((await p.textContent('#payPlan')).includes('RM 100.00 ke tunggakan lama'), await p.textContent('#payPlan'));
+    await p.fill('#noResit', 'R100'); await p.fill('#tarikhBayaran', '2026-11-20'); await p.click('#btnPay');
     await p.waitForFunction(() => !document.getElementById('paymentModal').classList.contains('show'));
-    const t = await p.textContent('#tableWrap'); assert.ok(t.includes('RM 780.00') && t.includes('RM 900.00'), t);
+    const t = await p.textContent('#tableWrap'); assert.ok(t.includes('RM 880.00') && t.includes('RM 900.00'), t);   // baki semasa kekal 880; tunggakan caruman 1000 -> 900
   });
-  await step('Bayaran melebihi baki: minta pengesahan, lalu jadi lebihan', async () => {
-    await p.click('#tableWrap >> text=Rekod'); await p.fill('#jumlahBayaran', '1000'); await p.click('#btnPay');   // dialog confirm auto-diterima
+  await step('Bayaran besar: sebahagian ke tunggakan lama, selebihnya ke tahun semasa; lebihan minta pengesahan', async () => {
+    await p.click('#tableWrap >> text=Rekod'); await p.fill('#jumlahBayaran', '1000');
+    assert.ok((await p.textContent('#payPlan')).includes('RM 20.00') && (await p.textContent('#payPlan')).includes('RM 980.00'));
+    await p.click('#btnPay');   // dialog confirm (lebihan) auto-diterima
     await p.waitForFunction(() => !document.getElementById('paymentModal').classList.contains('show'));
-    assert.ok((await p.textContent('#tableWrap')).includes('RM -220.00'));
+    assert.ok((await p.textContent('#tableWrap')).includes('Tiada pelajar sepadan'), 'tiada tunggakan lagi: hilang daripada penapis lalai');
+    await p.selectOption('#statusFilter', ''); assert.ok((await p.textContent('#tableWrap')).includes('RM -100.00'));
   });
-  await step('Lejar: paparan, kerani batal bayaran sendiri (sebab wajib), baki pulih', async () => {
+  await step('Lejar: satu bayaran = satu baris; Kerani menyunting jumlah (dikira semula) & membatal', async () => {
     await p.click('.navtab[data-v=lejar]'); await p.waitForSelector('#lejarWrap table');
     assert.strictEqual(await p.$$eval('#lejarWrap tr', r => r.length - 1), 2);
-    await p.click('#lejarWrap >> text=Batal >> nth=0');            // paling baharu (1000) — dialog alert/prompt auto-diterima
-    await p.waitForFunction(() => document.querySelectorAll('#lejarWrap .badge-owe').length === 1);
-    await p.click('.navtab[data-v=senarai]'); await p.waitForFunction(() => document.getElementById('tableWrap').textContent.includes('RM 780.00'));
+    assert.ok((await p.textContent('#lejarWrap')).includes('Tunggakan lama RM 20.00 + Semasa RM 980.00'));
+    // sunting bayaran terkini (RM1000) -> RM500: 20 lama + 480 semasa
+    await p.click('#lejarWrap >> text=Sunting >> nth=0'); await p.fill('#le_jumlah', '500'); await p.fill('#le_resit', 'R500'); await p.click('#lejarEditModal >> text=Simpan');
+    await p.waitForFunction(() => !document.getElementById('lejarEditModal').classList.contains('show'));
+    await p.waitForFunction(() => document.getElementById('lejarWrap').textContent.includes('Semasa RM 480.00'));
+    assert.ok((await p.textContent('#lejarWrap')).includes('R500'));
+    await p.click('#lejarWrap >> text=Batal >> nth=0');       // batal bayaran RM500 (prompt auto-diisi)
+    await p.waitForFunction(() => document.querySelectorAll('#lejarWrap tr').length === 2);
+    await p.click('.navtab[data-v=senarai]'); await p.waitForFunction(() => document.getElementById('tableWrap').textContent.includes('RM 900.00'));
+    assert.ok((await p.textContent('#tableWrap')).includes('RM 880.00'));
+    await p.selectOption('#statusFilter', 'ada');
   });
-  await step('Tunggakan lama dibayar dari modal (senarai tempoh menunjukkan baki)', async () => {
-    await p.click('#tableWrap >> text=Rekod'); await p.selectOption('#jenisBayaran', 'TGR_CARUMAN');
-    assert.ok((await p.textContent('#tahunTunggakan')).includes('2024 — baki RM 120.00'));
+  await step('Lejar: pilih semua / kosongkan, tapis ikut jenis & status dibatalkan', async () => {
+    await p.click('.navtab[data-v=lejar]'); await p.waitForSelector('#lejarWrap table'); await p.click('#view-lejar button:has-text("Pilih Semua")'); assert.ok((await p.textContent('#lejarInfo')).includes('Dipilih: 1'));
+    await p.click('#view-lejar button:has-text("Kosongkan")'); assert.ok((await p.textContent('#lejarInfo')).includes('Dipilih: 0'));
+    await p.selectOption('#lejarStatus', 'BATAL'); await p.waitForFunction(() => document.querySelectorAll('#lejarWrap .badge-owe').length === 2);
+    await p.selectOption('#lejarJenis', 'YURAN'); await p.waitForFunction(() => /Tiada rekod/.test(document.getElementById('lejarWrap').textContent));
+    await p.selectOption('#lejarJenis', ''); await p.selectOption('#lejarStatus', 'AKTIF'); await p.click('.navtab[data-v=senarai]');
+  });
+  await step('Yuran pendaftaran dibayar dari modal (senarai tempoh menunjukkan baki)', async () => {
+    await p.fill('#searchInput', 'M0401'); await p.click('#tableWrap >> text=Rekod'); await p.selectOption('#jenisBayaran', 'TGR_YURAN');
+    assert.ok((await p.textContent('#tahunTunggakan')).includes('2026 — baki RM 60.00'));
     await p.fill('#jumlahBayaran', '20'); await p.click('#btnPay'); await p.waitForFunction(() => !document.getElementById('paymentModal').classList.contains('show'));
-    assert.ok((await p.textContent('#tableWrap')).includes('RM 880.00'));          // 780 + 100 yang tinggal
+    assert.ok((await p.textContent('#tableWrap')).includes('RM 40.00'));
+    await p.fill('#searchInput', '');
   });
   await step('Cetak surat berkelompok: pilih yang ada tunggakan -> 1 fail PDF, 5 surat', async () => {
     await p.fill('#searchInput', ''); await p.click('text=Pilih Yang Ada Tunggakan'); assert.ok((await p.textContent('#btnBulk')).includes('(5)'), await p.textContent('#btnBulk'));
@@ -112,26 +133,34 @@ async function step(n, fn) { try { await fn(); ok(n); } catch (e) { ko(n, e); } 
     assert.strictEqual(((env.state.lastHtml.match(/class="surat/g)) || []).length, 5);
     assert.ok(await p.evaluate(() => window.__dl.some(n => /^Notis_Tunggakan_.*\.pdf$/.test(n))));
   });
-  await step('Lejar memaparkan tarikh bayaran & no. resit', async () => {
-    await p.click('.navtab[data-v=lejar]'); await p.waitForSelector('#lejarWrap table');
-    const t = await p.textContent('#lejarWrap'); assert.ok(t.includes('20/11/2026') && t.includes('R100'), t);
-    await p.click('.navtab[data-v=senarai]');
-  });
-  await step('Cetak Kad Rekod: kad dijana untuk pelajar dipilih (tahun lalai kiri/kanan), print() dipanggil', async () => {
+  await step('Cetak Kad Rekod: PRATONTON dahulu; cetak hanya bila ditekan; kandungan kad betul', async () => {
+    const t2 = env.call('loginAdmin', 'kerani2', PW).token;
+    assert.ok(env.call('rekodBayaran', t2, 'F1', 'M0101', 'CARUMAN', '', 80, '', true, '2026-11-20', 'R100').success);
     assert.strictEqual(await p.inputValue('#kadKiri'), '2025'); assert.strictEqual(await p.inputValue('#kadKanan'), '2026');
-    await p.click('text=Kosongkan Pilihan'); await p.fill('#searchInput', 'M0502'); await p.click('text=Pilih Semua Dipaparkan'); assert.ok((await p.textContent('#btnKad')).includes('(1)'), await p.textContent('#btnKad'));
-    await p.click('#btnKad'); await p.waitForFunction(() => window.__print === 1);
-    const kad = await p.$$eval('#printArea .kad', e => e.length); assert.strictEqual(kad, 1);
-    const t = await p.textContent('#printArea');
-    for (const x of ['REKOD BAYARAN YURAN PERSEKOLAHAN', 'BAKAR BIN ALI', '100000-00-0002', 'TAHUN : 2025', 'TAHUN : 2026', 'YURAN', 'DISEMBER', '20/11/2026', 'R100', 'WANG CARUMAN']) assert.ok(t.includes(x), 'tiada: ' + x);
-    assert.strictEqual(await p.$$eval('#printArea .kt', e => e.length), 2); assert.strictEqual(await p.$$eval('#printArea .kt tr', e => e.length), 30);
+    await p.click('text=Kosongkan Pilihan'); await p.fill('#searchInput', 'M0101'); await p.click('text=Pilih Semua Dipaparkan'); assert.ok((await p.textContent('#btnKad')).includes('(1)'));
+    await p.click('#btnKad'); await p.waitForSelector('#kadPreview.show');
+    assert.strictEqual(await p.evaluate(() => window.__print), 0, 'belum dicetak: hanya pratonton');
+    assert.strictEqual(await p.$$eval('#kadPrevBody .kad', e => e.length), 1);
+    const pv = await p.textContent('#kadPrevBody');
+    for (const x of ['REKOD BAYARAN YURAN PERSEKOLAHAN', 'FARID BIN HAMID', '100000-00-0007', 'TAHUN : 2025', 'TAHUN : 2026', 'DISEMBER', '20/11/2026', 'R100', 'WANG CARUMAN']) assert.ok(pv.includes(x), 'tiada: ' + x);
+    assert.strictEqual(await p.$$eval('#kadPrevBody .kt', e => e.length), 2); assert.strictEqual(await p.$$eval('#kadPrevBody .kt tr', e => e.length), 30);
+    await p.screenshot({ path: path.join(out, 'kad-preview.png') });
+    await p.click('#kadPreview >> text=Cetak / Simpan PDF'); await p.waitForFunction(() => window.__print === 1);
+    assert.strictEqual(await p.$$eval('#printArea .kad', e => e.length), 1);
     await p.emulateMedia({ media: 'print' });
     assert.strictEqual(await p.$eval('#adminDashboard', e => getComputedStyle(e).display), 'none', 'panel disembunyi semasa cetak');
+    assert.strictEqual(await p.$eval('#kadPreview', e => getComputedStyle(e).display), 'none', 'pratonton disembunyi semasa cetak');
     assert.strictEqual(await p.$eval('#printArea', e => getComputedStyle(e).display), 'block');
-    await p.screenshot({ path: path.join(out, 'kad-print.png'), clip: { x: 0, y: 0, width: 1123, height: 794 } });
     await p.pdf({ path: path.join(out, 'kad.pdf'), preferCSSPageSize: true });
     await p.emulateMedia({ media: 'screen' });
+    await p.click('#kadPreview >> text=Tutup'); assert.strictEqual(await p.$eval('#kadPrevBody', e => e.innerHTML), '');
     await p.fill('#searchInput', '');
+  });
+  await step('Kad dari Lejar: pilih bayaran -> kad pelajar berkenaan dipratonton', async () => {
+    await p.click('.navtab[data-v=lejar]'); await p.waitForSelector('#lejarWrap table'); await p.click('#view-lejar button:has-text("Pilih Semua")');
+    assert.ok(Number((await p.textContent('#btnLejarKad')).match(/\((\d+)\)/)[1]) >= 2);
+    await p.click('#btnLejarKad'); await p.waitForSelector('#kadPreview.show'); assert.ok((await p.$$eval('#kadPrevBody .kad', e => e.length)) >= 2);
+    await p.click('#kadPreview >> text=Tutup'); await p.click('.navtab[data-v=senarai]');
   });
   await step('Tukar kata laluan sendiri berfungsi', async () => {
     await p.click('#adminDashboard .header-bar >> text=Kata Laluan'); await p.fill('#pw_lama', PW); await p.fill('#pw_baru', 'KataBaruKerani9'); await p.click('#pwModal >> text=Simpan');
@@ -192,11 +221,12 @@ async function step(n, fn) { try { await fn(); ok(n); } catch (e) { ko(n, e); } 
     await p.selectOption('#tingkatanFilter', 'TAMAT'); await p.selectOption('#statusFilter', ''); await p.waitForFunction(() => document.querySelectorAll('#tableWrap tr').length === 3);
     assert.ok((await p.textContent('#tableWrap')).includes('Tamat F5 2026'));
   });
-  await step('Pelajar tamat masih dicapai: tunggakan lama boleh dibayar; caruman semasa tiada dalam pilihan', async () => {
+  await step('Pelajar tamat masih dicapai: bayaran menolak tunggakan lama dahulu', async () => {
     await p.fill('#searchInput', 'M0502'); await p.click('#tableWrap >> text=Rekod');
-    assert.deepStrictEqual(await p.$$eval('#jenisBayaran option', o => o.map(x => x.value)), ['TGR_CARUMAN', 'TGR_YURAN']);
-    await p.fill('#jumlahBayaran', '30'); await p.click('#btnPay'); await p.waitForFunction(() => !document.getElementById('paymentModal').classList.contains('show'));
-    assert.strictEqual(env.ss.getSheetByName('F5 2026').cell(3, 20), 70);   // 120 - 20 (kerani) - 30 (admin)
+    assert.deepStrictEqual(await p.$$eval('#jenisBayaran option', o => o.map(x => x.value)), ['CARUMAN', 'TGR_YURAN']);
+    await p.fill('#jumlahBayaran', '30'); assert.ok((await p.textContent('#payPlan')).includes('RM 30.00'));
+    await p.click('#btnPay'); await p.waitForFunction(() => !document.getElementById('paymentModal').classList.contains('show'));
+    assert.strictEqual(env.ss.getSheetByName('F5 2026').cell(3, 20), 0); assert.strictEqual(env.ss.getSheetByName('F5 2026').cell(3, 22), 870);   // 20 (2024) habis dahulu, 10 ke tahun 2026
   });
   await step('Selepas naik tingkatan: pelajar F4 lama kini F5 dengan tunggakan 2026 beku + 2027 baharu', async () => {
     await p.selectOption('#tingkatanFilter', 'F5'); await p.fill('#searchInput', 'M0401'); await p.waitForFunction(() => document.getElementById('tableWrap').textContent.includes('CHE'));

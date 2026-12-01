@@ -64,7 +64,7 @@ function snapshotMengikutPelajar_() {
 // Jadual satu tahun. Pulang null jika tahun kosong (jadual kosong untuk tulis tangan).
 function binaJadualTahun_(y, f, entries, snaps) {
   const blank = () => BULAN_NAMA.map(b => ({ bulan: b, tarikh: '', resit: '', jumlah: '', tunggakan: '', luar: false }));
-  const t = { tahun: y || '', kadar: '', rows: blank(), yuran: { bulan: 'YURAN PENDAFTARAN', tarikh: '', resit: '', jumlah: '', tunggakan: '' }, lebihan: 0, asasLama: 0, tunggakanTahun: '', tiadaData: true };
+  const t = { tahun: y || '', kadar: '', rows: blank(), yuran: { bulan: 'YURAN PENDAFTARAN', tarikh: '', resit: '', jumlah: '', tunggakan: '' }, lebihan: 0, bawaanLebih: 0, asasLama: 0, tunggakanTahun: '', tiadaData: true };
   if (!y) return t;
 
   const aktif = isActiveTab_(f.tab);
@@ -99,7 +99,8 @@ function binaJadualTahun_(y, f, entries, snaps) {
   const lewat = entries.filter(e => e.jenis === JENIS.TGR_CARUMAN && tahunSlot_(e.tab, e.tahun, e.slot) === y);
   const pool = [];
   if (asas > 0.004) pool.push({ amt: asas, tarikh: '', resit: '' });
-  semasa.concat(lewat).sort((a, b) => (a.tarikh || 0) - (b.tarikh || 0)).forEach(e => pool.push({ amt: e.jumlah, tarikh: e.tarikh, resit: e.noResit }));
+  semasa.map(e => ({ e, tgr: false })).concat(lewat.map(e => ({ e, tgr: true }))).sort((a, b) => (a.e.tarikh || 0) - (b.e.tarikh || 0))
+    .forEach(x => pool.push({ amt: x.e.jumlah, tarikh: x.e.tarikh, resit: x.e.noResit, tgr: x.tgr }));
 
   let pi = 0, used = 0;
   const rows = [];
@@ -116,9 +117,9 @@ function binaJadualTahun_(y, f, entries, snaps) {
     }
     rows.push({ bulan: BULAN_NAMA[m - 1], tarikh: fmtTgl_(tgl), resit: resit.join(', '), jumlah: dapat > 0.004 ? rnd2_(dapat) : '', tunggakan: rnd2_(Math.max(0, perlu)), luar: false });
   }
-  let lebih = 0;
-  for (let k = pi; k < pool.length; k++) lebih += pool[k].amt - (k === pi ? used : 0);
-  t.rows = rows; t.lebihan = rnd2_(lebih); t.asasLama = asas;
+  let lebih = 0, bawaan = 0;
+  for (let k = pi; k < pool.length; k++) { const sisa = pool[k].amt - (k === pi ? used : 0); if (pool[k].tgr) bawaan += sisa; else lebih += sisa; }
+  t.rows = rows; t.lebihan = rnd2_(lebih); t.bawaanLebih = rnd2_(bawaan); t.asasLama = asas;
   return t;
 }
 

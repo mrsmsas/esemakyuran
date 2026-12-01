@@ -35,7 +35,7 @@ function pratonton_() {
       bil++;
       const z = n(r[COL.BAKI - 1]);
       const slot = n(r[TCR[i] - 1]);              // tunggakan tahun semasa seperti dipaparkan dalam sistem
-      bawa += slot;
+      bawa += TCR.reduce((a, c) => a + Math.max(0, n(r[c - 1])), 0);   // jumlah semua tahun (digabung)
       if (z < 0) negatif++;
       if (Math.abs(slot - Math.max(0, z)) > 0.005) beza++;
     }
@@ -44,6 +44,7 @@ function pratonton_() {
   if (beza) amaran(beza + ' pelajar: nilai tunggakan tahun semasa tidak sama dengan baki (W − X). Nilai yang DIPAPARKAN dalam sistem (slot tahun semasa) yang akan dibawa ke hadapan. Lihat tab "Semakan".');
   if (negatif) amaran(negatif + ' pelajar mempunyai lebihan bayaran (baki negatif). Lebihan TIDAK dibawa ke tahun depan; semak secara manual.');
   amaran('Cetak KAD REKOD BAYARAN tahun ' + tahun + ' (salinan fail) SEBELUM meneruskan. Gambar kewangan tahun ini turut disimpan dalam tab "Rekod Tahunan" supaya kad tahun lepas boleh dicetak semula.');
+  amaran('Semua tunggakan (semua tahun) digabung menjadi SATU jumlah pada lajur tahun ' + tahun + '; lajur tahun lama dikosongkan. Pecahan asal disimpan dalam tab "Rekod Tahunan". Sistem seterusnya hanya membaca jumlah ini.');
   amaran('Kadar caruman pelajar akan ditetapkan semula mengikut Tetapan. Kadar khas individu (jika ada) perlu dilaras semula.');
   amaran('Kelas dan guru homeroom tidak berubah secara automatik. Kemas kini melalui "Kelas pukal" selepas ini.');
   return { success:true, tahun, tahunBaru:baru, arkib, ringkasan, isu, boleh:isu.filter(x => x.tahap === 'RALAT').length === 0 };
@@ -52,6 +53,12 @@ function pratonton_() {
 function semakNaikTingkatan(token) {
   requireRole_(token, [ROLE_ADMIN]);
   return pratonton_();
+}
+
+// "2023:50; 2024:0; ..." — tahun slot berdasarkan tab & tahun semasa
+function pecahan_(r, cols, j, tab) {
+  const base = tahunSemasa_() - j;
+  return cols.map((c, k) => (base + k) + ':' + rnd2_(n(r[c - 1]))).join('; ');
 }
 
 function anjakTahunPengepala_(v) {
@@ -84,9 +91,10 @@ function jalankanNaikTingkatan(token, sahkan) {
 
     // 2b. Simpan gambar kewangan hujung tahun (untuk cetak semula kad rekod tahun lepas)
     let snap = ss.getSheetByName(SHEET_REKOD_TAHUNAN);
-    if (!snap) { snap = ss.insertSheet(SHEET_REKOD_TAHUNAN); snap.appendRow(['Tahun', 'No. Maktab', 'Nama', 'Tab', 'Kadar', 'Bulan', 'Bulan Mula', 'Patut (W)', 'Bayaran (X)', 'Tunggakan akhir (slot)']); }
+    if (!snap) { snap = ss.insertSheet(SHEET_REKOD_TAHUNAN); snap.appendRow(['Tahun', 'No. Maktab', 'Nama', 'Tab', 'Kadar', 'Bulan', 'Bulan Mula', 'Patut (W)', 'Bayaran (X)', 'Tunggakan akhir (slot)', 'Pecahan caruman (sebelum gabung)', 'Pecahan pendaftaran (sebelum gabung)']); }
     const mulaB = bulanMula_(), bulanB = bulanCaruman_();
-    ACTIVE_TABS.forEach(t => data[t].forEach(r => snap.appendRow([tahun, r[COL.NO_MAKTAB - 1], r[COL.NAMA - 1], t, n(r[COL.KADAR - 1]), bulanB, mulaB, n(r[COL.JML_CARUMAN_PATUT - 1]), n(r[COL.BAYARAN_SEMASA - 1]), n(r[TCR[ACTIVE_TABS.indexOf(t)] - 1])])));
+    ACTIVE_TABS.forEach(t => data[t].forEach(r => snap.appendRow([tahun, r[COL.NO_MAKTAB - 1], r[COL.NAMA - 1], t, n(r[COL.KADAR - 1]), bulanB, mulaB, n(r[COL.JML_CARUMAN_PATUT - 1]), n(r[COL.BAYARAN_SEMASA - 1]), n(r[TCR[ACTIVE_TABS.indexOf(t)] - 1]),
+      pecahan_(r, TCR, ACTIVE_TABS.indexOf(t), t), pecahan_(r, TYR, ACTIVE_TABS.indexOf(t), t)])));
 
     // 3. Arkib F5 (bekukan formula kepada nilai supaya angka tidak berubah apabila tahun bertukar)
     const f5 = ss.getSheetByName('F5');
@@ -102,7 +110,10 @@ function jalankanNaikTingkatan(token, sahkan) {
       const kadarBaru = n(getSetting_('KADAR_' + to, 0));
       moved[to] = data[from].map(r => {
         const o = r.slice();
-        o[TCR[j - 1] - 1] = Math.max(0, rnd2_(r[TCR[j - 1] - 1]));   // bekukan tunggakan tahun T (nilai slot) kekal pada slot tahun T
+        // GABUNG: semua tunggakan (semua tahun, termasuk tahun semasa) menjadi SATU jumlah pada slot tahun T; slot lain dikosongkan
+        const jmlCar = TCR.reduce((a, c) => a + Math.max(0, n(r[c - 1])), 0), jmlYur = TYR.reduce((a, c) => a + Math.max(0, n(r[c - 1])), 0);
+        TCR.forEach((c, k) => { o[c - 1] = (k === j - 1) ? rnd2_(jmlCar) : 0; });
+        TYR.forEach((c, k) => { o[c - 1] = (k === j - 1) ? rnd2_(jmlYur) : 0; });
         o[COL.TINGKATAN_COL - 1] = j + 1;
         o[COL.KADAR - 1] = kadarBaru;
         return o;

@@ -12,7 +12,7 @@ Google Sheet hanya pangkalan data dan **susun atur Excel asal (tab F1–F5, laju
 |---|:-:|:-:|
 | Lihat senarai, tapis, cetak surat (seorang / pukal) | ✔ | ✔ |
 | Rekod bayaran | ✔ | ✔ |
-| Batal bayaran | sendiri, dalam 24 jam | semua |
+| Sunting / batal bayaran (semua diaudit) | ✔ | ✔ |
 | Tambah / sunting / import pelajar | | ✔ |
 | Naik tingkatan, Tetapan kadar, Urus pengguna | | ✔ |
 
@@ -34,22 +34,25 @@ Peranan dikuatkuasakan **di server** (`requireRole_`), bukan sekadar disembunyik
 | `Code.gs` | `doGet` + log masuk ibu bapa |
 | `Login.html`, `Admin.html`, `Stylesheet.html` | Antara muka |
 
-## Cara A — lejar bayaran
+## Cara A — lejar bayaran (satu bayaran, tunggakan dahulu)
 
-- Setiap bayaran = satu baris dalam tab **Lejar** (ID, tarikh, pelajar, jenis, jumlah, oleh, status, tahun).
-- Lajur **X (Bayaran)** = `baki awal + SUMIFS(Lejar, pelajar, jenis=CARUMAN_SEMASA, status=AKTIF, tahun=Tetapan!B1)`.
-  Lajur W, X, Y, Z dan slot tahun semasa ialah **formula yang tidak pernah ditimpa** oleh aplikasi.
-- Batal bayaran menukar status kepada `BATAL` (rekod kekal untuk audit). Kerani: bayaran sendiri < 24 jam.
-- Bayaran **tunggakan tahun lepas** mengurangkan sel tunggakan (input) dan dicatat dalam Lejar; batal memulihkannya.
+- Staf memasukkan **satu bayaran** (jumlah, tarikh bayaran, no. resit). Sistem **menolak tunggakan lama dahulu** (tahun tertua dahulu),
+  kemudian baki ke tahun semasa. Skrin menunjukkan pelan peruntukan sebelum disimpan; lebihan bayaran minta pengesahan.
+- Setiap bayaran ialah satu "kumpulan" baris dalam tab **Lejar**. Bahagian tahun semasa dikira oleh formula
+  `X = baki awal + SUMIFS(Lejar …)`; formula W, X, Y, Z dan slot tahun semasa **tidak pernah ditimpa**. Yuran pendaftaran dibayar berasingan.
+- **Lejar** ialah skrin kerja: tapis (nama, tarikh, jenis, status, tahun, staf), **pilih**, **sunting** (tarikh, resit, catatan, jumlah —
+  jika jumlah berubah, peruntukan dikira semula), **batal** (sebab wajib), CSV, dan cetak kad pelajar terpilih.
+- Admin **dan** Kerani boleh sunting/batal; semuanya direkod dalam tab **Audit** (sebelum/selepas). Bayaran tahun lepas tidak boleh disunting/batal
+  selepas naik tingkatan (pelarasan oleh Admin).
 
 ## Kad Rekod Bayaran (salinan fail akhir tahun)
 
 Menyerupai kad kertas sedia ada: tajuk MRSM SAS, nama, no. KP, alamat, kategori, no. akaun / no. maktab (kotak), telefon, tarikh daftar, homeroom
 dan **dua jadual tahun** (kiri/kanan): Yuran Pendaftaran + Januari–Disember dengan *Tarikh Bayaran, No. Resit, Jumlah Bayaran, Jumlah Tunggakan*.
 
-- Dicetak melalui pelayar (`@page` **A4 landskap**, satu helaian setiap pelajar; boleh "Simpan sebagai PDF"). Pilih pelajar di *Senarai & Cetak* → **Cetak Kad Rekod**.
-- Rekod bayaran kini mengambil **Tarikh Bayaran** dan **No. Resit / Kaedah**. Bayaran diperuntukkan kepada bulan secara kronologi
-  (bulan tertua dahulu; kadar sebulan; bil. bulan & bulan mula dalam *Tetapan*). Bayaran sebelum sistem ini (baki awal) tiada tarikh/resit.
+- **Pratonton dahulu** (susun atur kad penuh di skrin), kemudian *Cetak / Simpan PDF* (`@page` **A4 landskap**, satu helaian setiap pelajar). Pilih pelajar di *Senarai & Cetak* atau di *Lejar*. Kad hanya dipaparkan semasa pratonton/cetak; skrin kerja ialah Lejar.
+- Bayaran diperuntukkan kepada bulan secara kronologi (bulan tertua dahulu; kadar sebulan; bil. bulan & bulan mula dalam *Tetapan*);
+  satu bulan boleh menerima beberapa bayaran (tarikh terakhir & semua resit dipaparkan). Bayaran sebelum sistem ini (baki awal) tiada tarikh/resit.
 - Tahun lepas dicetak dari tab **Rekod Tahunan** (gambar kewangan yang ditulis semasa naik tingkatan) + Lejar.
   Kad tahun yang sama **tidak berubah** sebelum/selepas naik tingkatan (diuji).
 - Alamat tetap & no. telefon (tiada dalam F1–F5) disimpan dalam tab pilihan **Tambahan** (No. Maktab | Alamat | Telefon) — susun atur F1–F5 tidak berubah.
@@ -61,7 +64,9 @@ Setiap tab mempunyai tetingkap 5 tahun (slot 1..5 = tahun pelajar di Tingkatan 1
 dan pengepala tahun tab dianjak +1:
 
 `F5` → arkib `F5 2026` (nilai dibekukan, masih boleh dicari & dibayar) · `F4→F5` · `F3→F4` · `F2→F3` · `F1→F2` · `F1` dikosongkan.
-Tunggakan tahun semasa yang belum dijelas dibekukan pada lajur tahun itu; kadar baharu dari **Tetapan**.
+**Semua tunggakan (semua tahun) digabung menjadi SATU jumlah pada lajur tahun yang berakhir** (cth. "2026" = jumlah hingga 2026);
+lajur tahun lama dikosongkan dan sistem seterusnya hanya membaca jumlah itu (pecahan asal disimpan dalam tab `Rekod Tahunan`).
+Paparan ibu bapa kekal seperti dulu. Kadar baharu dari **Tetapan**.
 Sandaran penuh (salinan spreadsheet) dibuat dahulu secara automatik.
 
 ## Pasang pada salinan ujian
@@ -75,8 +80,8 @@ Sandaran penuh (salinan spreadsheet) dibuat dahulu secara automatik.
 ## Ujian
 
 ```bash
-node test/backend.test.js        # 51 ujian logik pelayan (Sheets & Apps Script ditiru)
-NODE_PATH=$(npm root -g) node test/e2e.js /tmp   # 26 ujian pelayar (Playwright) -> kod pelayan sebenar
+node test/backend.test.js        # 57 ujian logik pelayan (Sheets & Apps Script ditiru)
+NODE_PATH=$(npm root -g) node test/e2e.js /tmp   # 27 ujian pelayar (Playwright) -> kod pelayan sebenar
 ```
 
 Ujian menggunakan tiruan Google Sheets/Apps Script (`test/gas-mock.js`). **Penukaran HTML→PDF sebenar, thumbnail Drive,

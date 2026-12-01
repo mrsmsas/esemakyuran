@@ -70,63 +70,85 @@ console.log('\n[Log masuk & peranan]');
   });
 }
 
-console.log('\n[Lejar bayaran — Cara A]');
+console.log('\n[Lejar bayaran — Cara A: satu bayaran, tunggakan dahulu]');
 {
   const env = build(); env.call('sediakanSistem');
   const kr = login(env, 'kerani1'), kr2 = login(env, 'kerani2'), ad = login(env, 'admin2');
-  test('Bayaran semasa: X, baki, slot tahun semasa & jumlah tunggakan dikira automatik daripada Lejar', () => {
-    const r = env.call('rekodBayaran', kr, 'F5', 'M0502', 'CARUMAN_SEMASA', '', 100, 'tunai', false);
-    assert.ok(r.success, r.message);
-    near(cell(env, 'F5', 'M0502', X), 100); near(cell(env, 'F5', 'M0502', Z), 780);
-    near(cell(env, 'F5', 'M0502', TCR[4]), 780); near(cell(env, 'F5', 'M0502', Y), 120 + 780);
-    near(r.student.yuran.baki, 780);
+  const bayar = (t, m, jml, extra = {}) => env.call('rekodBayaran', t, extra.tab || 'F5', m, extra.jenis || 'CARUMAN', extra.slot == null ? '' : extra.slot, jml, extra.catatan || '', !!extra.sahkan, extra.tarikh || '', extra.resit || '');
+  let id1;
+  test('Bayaran semasa biasa (tiada tunggakan lama): X, baki, slot tahun semasa & jumlah tunggakan dikira daripada Lejar', () => {
+    const r = bayar(kr, 'M0402', 100);   // MISMATCH: tiada tunggakan lama
+    assert.ok(r.success, r.message); near(cell(env, 'F4', 'M0402', X), 100); near(cell(env, 'F4', 'M0402', Z), 780);
   });
   test('Formula TIDAK ditimpa oleh bayaran (X, Z kekal formula)', () => {
-    const f = env.ss.getSheetByName('F5').f[find(env, 'F5', 'M0502') - 1];
+    const f = env.ss.getSheetByName('F4').f[find(env, 'F4', 'M0402') - 1];
     assert.ok(f[X - 1].includes('SUMIFS')); assert.strictEqual(f[Z - 1], '=W3-X3');
   });
-  test('Melebihi baki: minta pengesahan, tiada apa dicatat sebelum disahkan', () => {
+  test('TUNGGAKAN DAHULU: bayaran RM200, tunggakan lama RM120 ditolak dahulu, baki RM80 ke tahun semasa', () => {
+    const r = bayar(kr, 'M0502', 200, { tarikh: '2026-11-20', resit: 'R200' }); id1 = r.id;
+    assert.ok(r.success, r.message); assert.ok(/RM 120\.00 tunggakan lama \+ RM 80\.00 tahun semasa/.test(r.message), r.message);
+    near(cell(env, 'F5', 'M0502', TCR[2]), 0); near(cell(env, 'F5', 'M0502', X), 80); near(cell(env, 'F5', 'M0502', Z), 800);
+    near(cell(env, 'F5', 'M0502', TCR[4]), 800); near(cell(env, 'F5', 'M0502', Y), 800);
+    const l = env.call('getLejar', kr, { noMaktab: 'M0502' });
+    assert.strictEqual(l.length, 1, 'satu bayaran = satu baris paparan'); assert.deepStrictEqual([l[0].jumlah, l[0].tunggakanLama, l[0].semasa, l[0].noResit, l[0].tarikhBayaran], [200, 120, 80, 'R200', '20/11/2026']);
+  });
+  test('Bayaran seterusnya (tunggakan lama sudah habis) terus ke tahun semasa', () => {
+    const r = bayar(kr, 'M0502', 50);
+    assert.ok(r.success); near(cell(env, 'F5', 'M0502', X), 130); near(cell(env, 'F5', 'M0502', Z), 750);
+  });
+  test('Lebihan: minta pengesahan dahulu, tiada apa dicatat sebelum disahkan', () => {
     const before = env.ss.getSheetByName('Lejar').getLastRow();
-    const r = env.call('rekodBayaran', kr, 'F5', 'M0502', 'CARUMAN_SEMASA', '', 9999, '', false);
-    assert.ok(!r.success && r.perluSahkan); assert.strictEqual(env.ss.getSheetByName('Lejar').getLastRow(), before);
-    const r2 = env.call('rekodBayaran', kr, 'F5', 'M0502', 'CARUMAN_SEMASA', '', 800, '', true);
-    assert.ok(r2.success); near(cell(env, 'F5', 'M0502', Z), -20); near(cell(env, 'F5', 'M0502', TCR[4]), 0);
+    const r = bayar(kr, 'M0502', 9999); assert.ok(!r.success && r.perluSahkan); assert.strictEqual(env.ss.getSheetByName('Lejar').getLastRow(), before);
+    assert.ok(bayar(kr, 'M0502', 800, { sahkan: true }).success); near(cell(env, 'F5', 'M0502', Z), -50); near(cell(env, 'F5', 'M0502', TCR[4]), 0);
   });
-  test('Kerani hanya boleh batal bayaran sendiri; Admin boleh batal mana-mana; baki pulih', () => {
-    const lej = env.call('getLejar', kr, {});
-    const big = lej.find(x => x.jumlah === 800);
-    assert.ok(!env.call('batalBayaran', kr2, big.id, 'silap').success, 'kerani lain ditolak');
-    assert.ok(!env.call('batalBayaran', kr, big.id, '').success, 'sebab wajib');
-    assert.ok(env.call('batalBayaran', ad, big.id, 'salah taip').success);
-    near(cell(env, 'F5', 'M0502', Z), 780);
-    assert.ok(!env.call('batalBayaran', ad, big.id, 'lagi').success, 'tidak boleh batal dua kali');
-    assert.strictEqual(env.call('getLejar', kr, { status: 'BATAL' }).length, 1);
+  test('Kerani DAN Admin boleh membatal mana-mana bayaran; sebab wajib; tunggakan lama pulih; tidak boleh batal dua kali', () => {
+    assert.ok(!env.call('batalBayaran', kr2, id1, '').success, 'sebab wajib');
+    assert.ok(env.call('batalBayaran', kr2, id1, 'salah taip').success, 'kerani lain boleh');
+    near(cell(env, 'F5', 'M0502', TCR[2]), 120, 'tunggakan 2024 dipulihkan'); near(cell(env, 'F5', 'M0502', X), 80 - 80 + 0 + (50 + 800), 'X kini baki bayaran lain');
+    assert.ok(!env.call('batalBayaran', ad, id1, 'lagi').success);
+    const lj = env.call('getLejar', ad, { status: 'BATAL' }); assert.strictEqual(lj.length, 1); assert.strictEqual(lj[0].sebabBatal, 'salah taip');
+    assert.ok(env.ss.getSheetByName('Audit').getDataRange().getValues().some(a => a[2] === 'BATAL_BAYARAN' && a[1] === 'kerani2'));
   });
-  test('Kerani tidak boleh batal bayaran lebih 24 jam', () => {
-    const lj = env.ss.getSheetByName('Lejar');
-    const id = env.call('getLejar', kr, { status: 'AKTIF' })[0].id;
-    const row = lj.getDataRange().getValues().findIndex(r => r[0] === id) + 1;
-    lj.getRange(row, 2).setValue(new Date(Date.now() - 30 * 3600000));
-    const r = env.call('batalBayaran', kr, id, 'lewat');
-    assert.ok(!r.success && /jam/.test(r.message));
+  test('Sunting metadata (tarikh/resit/catatan) di tempat; jumlah tidak berubah', () => {
+    const id = env.call('getLejar', kr, { status: 'AKTIF', noMaktab: 'M0502' }).find(x => x.jumlah === 50).id;
+    const r = env.call('kemaskiniBayaran', kr, id, { tarikhBayaran: '2026-10-05', noResit: 'R-BARU', catatan: 'dibetulkan' }, false); assert.ok(r.success, r.message);
+    const l = env.call('getLejar', kr, { noMaktab: 'M0502' }).find(x => x.id === id);
+    assert.deepStrictEqual([l.tarikhBayaran, l.noResit, l.catatan, l.jumlah], ['05/10/2026', 'R-BARU', 'dibetulkan', 50]);
+    assert.ok(!env.call('kemaskiniBayaran', kr, id, { tarikhBayaran: '2999-01-01' }, false).success);
+    const a = env.ss.getSheetByName('Audit').getDataRange().getValues().filter(x => x[2] === 'EDIT_BAYARAN'); assert.ok(a.length >= 1);
   });
-  test('Tunggakan lama: kurang, tidak boleh lebih, boleh batal (dipulihkan)', () => {
-    const r = env.call('rekodBayaran', kr, 'F5', 'M0502', 'TGR_CARUMAN', 2, 50, '', false);
-    assert.ok(r.success); near(cell(env, 'F5', 'M0502', TCR[2]), 70);
-    assert.ok(!env.call('rekodBayaran', kr, 'F5', 'M0502', 'TGR_CARUMAN', 2, 500, '', false).success);
-    const id = env.call('getLejar', kr, { status: 'AKTIF' }).find(x => x.jenis === 'TGR_CARUMAN').id;
-    assert.ok(env.call('batalBayaran', kr, id, 'silap').success); near(cell(env, 'F5', 'M0502', TCR[2]), 120);
+  test('Sunting JUMLAH: peruntukan dikira semula (tunggakan lama dahulu) & sel dipulihkan/ditolak betul', () => {
+    // pasang semula keadaan: batal semua bayaran M0502 lalu bayar RM200 (120 lama + 80 semasa)
+    env.call('getLejar', kr, { status: 'AKTIF', noMaktab: 'M0502' }).forEach(x => env.call('batalBayaran', kr, x.id, 'reset'));
+    near(cell(env, 'F5', 'M0502', TCR[2]), 120); near(cell(env, 'F5', 'M0502', X), 0);
+    const id = bayar(kr, 'M0502', 200).id;
+    near(cell(env, 'F5', 'M0502', TCR[2]), 0); near(cell(env, 'F5', 'M0502', Z), 800);
+    const r = env.call('kemaskiniBayaran', ad, id, { jumlah: 100 }, false); assert.ok(r.success, r.message);   // 100 semua ke tunggakan lama
+    near(cell(env, 'F5', 'M0502', TCR[2]), 20); near(cell(env, 'F5', 'M0502', X), 0); near(cell(env, 'F5', 'M0502', Z), 880);
+    const r2 = env.call('kemaskiniBayaran', ad, r.id, { jumlah: 300 }, false); assert.ok(r2.success, r2.message);   // 120 lama + 180 semasa
+    near(cell(env, 'F5', 'M0502', TCR[2]), 0); near(cell(env, 'F5', 'M0502', X), 180); near(cell(env, 'F5', 'M0502', Z), 700);
+    const l = env.call('getLejar', ad, { noMaktab: 'M0502', status: 'AKTIF' }); assert.strictEqual(l.length, 1); assert.deepStrictEqual([l[0].tunggakanLama, l[0].semasa], [120, 180]);
+    const rl = env.call('kemaskiniBayaran', ad, r2.id, { jumlah: 99999 }, false); assert.ok(!rl.success && rl.perluSahkan, 'lebihan perlu pengesahan'); near(cell(env, 'F5', 'M0502', TCR[2]), 0, 'tiada perubahan semasa ditolak');
+    assert.ok(env.call('kemaskiniBayaran', ad, r2.id, { jumlah: 99999 }, true).success); near(cell(env, 'F5', 'M0502', Z), 880 - 99999 + 120);
   });
-  test('Tahun semasa tidak boleh dibayar sebagai tunggakan; yuran pendaftaran berfungsi', () => {
-    const r = env.call('rekodBayaran', kr, 'F5', 'M0502', 'TGR_CARUMAN', 4, 10, '', false);
-    assert.ok(!r.success && /Caruman Semasa/.test(r.message));
-    assert.ok(env.call('rekodBayaran', kr, 'F4', 'M0401', 'TGR_YURAN', 3, 20, '', false).success);
-    near(cell(env, 'F4', 'M0401', TYR[3]), 40); near(cell(env, 'F4', 'M0401', 17), 40);
+  test('Penapis lejar: jenis, tarikh dari/hingga, carian', () => {
+    bayar(kr, 'M0401', 20, { tab: 'F4', jenis: 'TGR_YURAN', slot: 3, tarikh: '2026-05-05', resit: 'R9' });
+    assert.strictEqual(env.call('getLejar', kr, { jenis: 'YURAN' }).length, 1); assert.ok(env.call('getLejar', kr, { jenis: 'CARUMAN' }).every(x => x.jenis === 'CARUMAN'));
+    assert.strictEqual(env.call('getLejar', kr, { dari: '2026-05-01', hingga: '2026-05-31' }).length, 1);
+    assert.strictEqual(env.call('getLejar', kr, { dari: '2026-06-01', hingga: '2026-06-30', jenis: 'YURAN' }).length, 0);
+    assert.ok(env.call('getLejar', kr, { noMaktab: 'bakar' }).length >= 1);
   });
-  test('Input tidak sah ditolak (jumlah, jenis, pelajar)', () => {
-    assert.ok(!env.call('rekodBayaran', kr, 'F5', 'M0502', 'CARUMAN_SEMASA', '', -5, '', true).success);
-    assert.ok(!env.call('rekodBayaran', kr, 'F5', 'M0502', 'LAIN', '', 5, '', true).success);
-    assert.ok(!env.call('rekodBayaran', kr, 'F5', 'TIADA', 'CARUMAN_SEMASA', '', 5, '', true).success);
+  test('Yuran pendaftaran: kurang, tidak boleh lebih, sunting jumlah menyesuaikan baki; batal memulihkan', () => {
+    near(cell(env, 'F4', 'M0401', TYR[3]), 40); const id = env.call('getLejar', kr, { jenis: 'YURAN' })[0].id;
+    assert.ok(!bayar(kr, 'M0401', 500, { tab: 'F4', jenis: 'TGR_YURAN', slot: 3 }).success);
+    assert.ok(env.call('kemaskiniBayaran', kr, id, { jumlah: 35 }, false).success); near(cell(env, 'F4', 'M0401', TYR[3]), 25);
+    assert.ok(!env.call('kemaskiniBayaran', kr, env.call('getLejar', kr, { jenis: 'YURAN' })[0].id, { jumlah: 500 }, false).success);
+    assert.ok(env.call('batalBayaran', kr, env.call('getLejar', kr, { jenis: 'YURAN', status: 'AKTIF' })[0].id, 'x').success); near(cell(env, 'F4', 'M0401', TYR[3]), 60);
+  });
+  test('Tahun semasa tidak dibayar sebagai tunggakan; input tidak sah ditolak', () => {
+    const r = bayar(kr, 'M0502', 10, { jenis: 'TGR_CARUMAN', slot: 4 }); assert.ok(!r.success && /caruman biasa/.test(r.message));
+    assert.ok(!bayar(kr, 'M0502', -5, { sahkan: true }).success); assert.ok(!env.call('rekodBayaran', kr, 'F5', 'M0502', 'LAIN', '', 5, '', true, '', '').success);
+    assert.ok(!bayar(kr, 'TIADA', 5, { sahkan: true }).success);
   });
 }
 
@@ -177,7 +199,9 @@ console.log('\n[Naik tingkatan]');
 {
   const env = build(); env.call('sediakanSistem');
   const ad = login(env, 'admin1'), kr = login(env, 'kerani1');
-  env.call('rekodBayaran', kr, 'F5', 'M0502', 'CARUMAN_SEMASA', '', 100, '', false);   // BAKAR: baki 780 sebelum tamat
+  const idLalu = env.call('rekodBayaran', kr, 'F5', 'M0502', 'CARUMAN_SEMASA', '', 100, '', false).id;   // BAKAR: baki 780 sebelum tamat
+  // DAUD (F3) mempunyai tunggakan lama tersebar: caruman 2024=30, yuran 2024=10 & 2026=5 (untuk uji penggabungan)
+  env.ss.getSheetByName('F3').getRange(2, TCR[0]).setValue(30); env.ss.getSheetByName('F3').getRange(2, TYR[0]).setValue(10); env.ss.getSheetByName('F3').getRange(2, TYR[2]).setValue(5);
   const snap = {};
   ['F5:M0501', 'F5:M0502', 'F4:M0401', 'F4:M0402', 'F3:M0301', 'F2:M0201', 'F1:M0101'].forEach(k => { const [t, m] = k.split(':'); snap[m] = { baki: cell(env, t, m, Z), y: cell(env, t, m, Y), q: cell(env, t, m, 17), slot: cell(env, t, m, TCR[+t[1] - 1]) }; });
 
@@ -215,9 +239,26 @@ console.log('\n[Naik tingkatan]');
     near(cell(env, 'F5', 'M0401', TYR[3]), 60, 'yuran pendaftaran 2026 dibawa'); near(cell(env, 'F5', 'M0401', 17), 60);
     assert.strictEqual(cell(env, 'F5', 'M0401', 8), 5);
   });
+  test('PENGGABUNGAN: semua tunggakan jadi SATU jumlah pada lajur 2026; lajur tahun lama dikosongkan; pecahan disimpan', () => {
+    near(cell(env, 'F4', 'M0301', TCR[2]), 130); [0, 1, 3, 4].forEach(k => near(cell(env, 'F4', 'M0301', TCR[k]), k === 3 ? 90 * 11 : 0, 'slot caruman ' + k));
+    near(cell(env, 'F4', 'M0301', TYR[2]), 15); near(cell(env, 'F4', 'M0301', TYR[0]), 0); near(cell(env, 'F4', 'M0301', 17), 15, 'jumlah yuran = 15');
+    near(cell(env, 'F4', 'M0301', Y), 130 + 990, 'jumlah tunggakan caruman = 130 (hingga 2026) + 990 (2027), tiada pengiraan berganda');
+    const snapRows = env.ss.getSheetByName('Rekod Tahunan').getDataRange().getValues(); const d = snapRows.find(r => r[1] === 'M0301');
+    assert.ok(String(d[10]).includes('2024:30') && String(d[10]).includes('2026:100'), d[10]); assert.ok(String(d[11]).includes('2024:10') && String(d[11]).includes('2026:5'), d[11]);
+    assert.ok(J(env.call('semakNaikTingkatan', ad)).arkib === 'F5 2027');
+  });
+  test('Paparan ibu bapa kekal sama: jadual tunggakan masih mengikut tahun; 2026 = jumlah hingga 2026', () => {
+    const p = env.call('loginParent', 'F4', 'M0301'); assert.ok(p.success);
+    assert.deepStrictEqual(J(p.student.yuran.tgrCaruman), [0, 0, 130, 990, 0]); assert.strictEqual(p.student.yuran.jmlTgrCaruman, 1120);
+    assert.deepStrictEqual(J(p.student.labelTahunCaruman).map(x => (String(x).match(/\d{4}/) || [])[0]), ['2024', '2025', '2026', '2027', '2028']);
+  });
+  test('Bayaran tahun lepas tidak boleh dibatal / disunting selepas naik tingkatan', () => {
+    const a = env.call('batalBayaran', ad, idLalu, 'x'); assert.ok(!a.success && /tahun lepas/.test(a.message));
+    const b = env.call('kemaskiniBayaran', ad, idLalu, { noResit: 'X' }, false); assert.ok(!b.success && /tahun lepas/.test(b.message));
+  });
   test('Nilai mismatch (500) dibawa seperti dipaparkan, bukan dipaksa jadi 880', () => near(cell(env, 'F5', 'M0402', TCR[3]), 500));
   test('Semua tab aktif anjak +1: pelajar lama kekal pada tahun yang betul, pengepala sepadan', () => {
-    near(cell(env, 'F4', 'M0301', TCR[2]), snap.M0301.slot, 'DAUD slot 2026 (F3->F4)');
+    near(cell(env, 'F4', 'M0301', TCR[2]), snap.M0301.slot + 30, 'DAUD slot 2026 (F3->F4) = 100 + 30 digabung');
     near(cell(env, 'F4', 'M0301', TCR[3]), 90 * 11 - 0, 'DAUD slot 2027');
     near(cell(env, 'F2', 'M0101', TCR[0]), snap.M0101.slot, 'FARID slot 2026 (F1->F2)');
     assert.strictEqual(env.ss.getSheetByName('F1').getLastRow(), 1, 'F1 dikosongkan');

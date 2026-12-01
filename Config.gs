@@ -52,9 +52,9 @@ const LAST_COL  = 26;
 const ROW_START = 2;
 
 // ---- Lejar ----
-const LEJAR_HEAD = ['ID','Tarikh','Nama','No. Maktab','Tab','Jenis','Slot','Jumlah (RM)','Catatan','Oleh','Status','Tarikh Batal','Oleh Batal','Sebab Batal','Tahun','Tarikh Bayaran','No. Resit'];
-const LJ = { ID:1, TARIKH:2, NAMA:3, NO_MAKTAB:4, TAB:5, JENIS:6, SLOT:7, JUMLAH:8, CATATAN:9, OLEH:10, STATUS:11, TARIKH_BATAL:12, OLEH_BATAL:13, SEBAB_BATAL:14, TAHUN:15, TARIKH_BAYAR:16, NO_RESIT:17 };
-const JENIS = { SEMASA:'CARUMAN_SEMASA', TGR_YURAN:'TGR_YURAN', TGR_CARUMAN:'TGR_CARUMAN' };
-const KERANI_BATAL_JAM = 24;   // Kerani boleh batal bayaran sendiri dalam tempoh ini
+const LEJAR_HEAD = ['ID','Tarikh','Nama','No. Maktab','Tab','Jenis','Slot','Jumlah (RM)','Catatan','Oleh','Status','Tarikh Batal','Oleh Batal','Sebab Batal','Tahun','Tarikh Bayaran','No. Resit','Kumpulan'];
+const LJ = { ID:1, TARIKH:2, NAMA:3, NO_MAKTAB:4, TAB:5, JENIS:6, SLOT:7, JUMLAH:8, CATATAN:9, OLEH:10, STATUS:11, TARIKH_BATAL:12, OLEH_BATAL:13, SEBAB_BATAL:14, TAHUN:15, TARIKH_BAYAR:16, NO_RESIT:17, KUMPULAN:18 };
+// CARUMAN = bayaran biasa (tunggakan lama dahulu, baki ke tahun semasa); SEMASA/TGR_CARUMAN = baris pecahan dalam lejar
+const JENIS = { CARUMAN:'CARUMAN', SEMASA:'CARUMAN_SEMASA', TGR_YURAN:'TGR_YURAN', TGR_CARUMAN:'TGR_CARUMAN' };
 
 const BULK_MAX = 40;           // bil. surat maksimum bagi satu fail PDF
