@@ -452,7 +452,7 @@ function buildLetterBody_(student, imgs, tarikh, akhir) {
   </tbody>
 </table>
 
-<p class="isi">3.&nbsp;&nbsp;&nbsp;&nbsp;Pihak kami memohon jasa baik tuan / puan untuk membuat pembayaran seperti jumlah yang dinyatakan di atas menggunakan aplikasi MARAeps atau laman sesawang <b>www.bayar.maraeps.my</b> atau tunai di mana-mana kaunter MARA yang berhampiran sebelum 1 Januari 2027.</p>
+<p class="isi">3.&nbsp;&nbsp;&nbsp;&nbsp;Pihak kami memohon jasa baik tuan / puan untuk membuat pembayaran seperti jumlah yang dinyatakan di atas menggunakan aplikasi MARAeps atau laman sesawang <b>www.bayar.maraeps.my</b> atau tunai di mana-mana kaunter MARA yang berhampiran <b>sebelum 1 Januari 2027</b>.</p>
 
 <p class="isi">4.&nbsp;&nbsp;&nbsp;&nbsp;Sekiranya tuan/puan telah membuat pembayaran tersebut, sila serahkan bukti pembayaran / salinan resit dan emel ke: <b>${EMEL_CARUMAN}</b> beserta nama dan tingkatan untuk direkodkan. Sila hubungi <b>${PIC_NAMA}</b> di talian ${PIC_TEL}, sekiranya tuan / puan memerlukan penerangan lanjut.</p>
 
