@@ -96,10 +96,12 @@ function semakImport(token, rows) {
   return { success:true, jumlah:rows.length, sah:r.ok.length, ralat:r.errors, bolehImport:r.errors.length === 0 };
 }
 
+// Baris seterusnya selepas blok pelajar. Jika ada kandungan di bawah blok (jumlah/petunjuk),
+// satu baris disisip supaya kandungan itu ditolak ke bawah dan jarak kosong dikekalkan.
 function nextRow_(sheet) {
   const v = sheet.getDataRange().getValues();
-  let last = 1;
-  for (let i = 1; i < v.length; i++) if (v[i][COL.NAMA - 1] !== '' && v[i][COL.NAMA - 1] != null) last = i + 1;
+  const last = akhirBlok_(v);                 // bil. baris (termasuk tajuk) dalam blok = baris terakhir pelajar
+  if (sheet.getLastRow() > last) sheet.insertRowsAfter(last, 1);
   return last + 1;
 }
 

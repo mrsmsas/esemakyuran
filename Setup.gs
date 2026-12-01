@@ -41,9 +41,8 @@ function sediakanSistem_() {
   ACTIVE_TABS.forEach(tab => {
     const sh = ss.getSheetByName(tab);
     if (!sh) return;
-    const last = sh.getLastRow();
-    if (last < 2) { lapor.tab[tab] = { baris:0 }; return; }
-    const nr = last - 1;
+    const nr = akhirBlok_(sh.getDataRange().getValues()) - 1;   // blok pelajar sahaja; baris jumlah/petunjuk di bawah tidak disentuh
+    if (nr < 1) { lapor.tab[tab] = { baris:0 }; return; }
     const vals = sh.getRange(2, 1, nr, LAST_COL).getValues();
     const forms = sh.getRange(2, 1, nr, LAST_COL).getFormulas();
     const s = slotSemasa_(tab);
@@ -56,7 +55,7 @@ function sediakanSistem_() {
       const r = i + 2, v = vals[i], f = forms[i];
       if (!v[COL.NAMA - 1]) { xOut.push([f[COL.BAYARAN_SEMASA - 1] || v[COL.BAYARAN_SEMASA - 1]]); slotOut.push([f[slotCol - 1] || v[slotCol - 1]]); qOut.push([f[COL.JML_TGK_YUR - 1] || v[COL.JML_TGK_YUR - 1]]); yOut.push([f[COL.JML_TGK_CARUMAN - 1] || v[COL.JML_TGK_CARUMAN - 1]]); continue; }
 
-      if (n(v[COL.KADAR - 1]) > 0) kadarWujud.push(v[COL.KADAR - 1]);
+      kadarWujud.push(n(v[COL.KADAR - 1]));      // teks (cth. PENGECUALIAN) dikira 0
       // X: bayaran
       const xF = f[COL.BAYARAN_SEMASA - 1];
       let asas = n(v[COL.BAYARAN_SEMASA - 1]);

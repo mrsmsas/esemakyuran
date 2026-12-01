@@ -13,6 +13,7 @@ class Sheet {
   getDataRange() { return new Range(this, 1, 1, Math.max(1, this.getLastRow()), Math.max(1, this.getLastColumn())); }
   getRange(r, c, nr = 1, nc = 1) { return new Range(this, r, c, nr, nc); }
   appendRow(arr) { const r = this.getLastRow() + 1; new Range(this, r, 1, 1, arr.length).setValues([arr]); }
+  insertRowsAfter(r, k) { for (let i = 0; i < k; i++) { this.v.splice(r, 0, []); this.f.splice(r, 0, []); } this._ensure(this.v.length, 1); return this; }
   deleteRow(r) { this.v.splice(r - 1, 1); this.f.splice(r - 1, 1); }
   copyTo(ss) { const s = new Sheet(ss, 'Copy of ' + this.name); s.v = this.v.map(r => r.slice()); s.f = this.f.map(r => r.slice()); ss.sheets.push(s); return s; }
   cell(r, c) {

@@ -72,10 +72,17 @@ function tahunSemasa_() { return parseInt(getSetting_('TAHUN_SEMASA', new Date()
 function bulanCaruman_() { return n(getSetting_('BULAN_CARUMAN', 11)); }
 
 // ---------- Baca tab / cari pelajar ----------
+// Blok pelajar = baris 2 hingga sebelum baris pertama yang NAMA kosong.
+// Apa-apa di bawah (cth. "JUMLAH PELAJAR T5 = 138", petunjuk warna) bukan pelajar dan tidak disentuh.
+function akhirBlok_(values) {
+  for (let i = 1; i < values.length; i++) { const x = values[i][COL.NAMA - 1]; if (x === '' || x == null) return i; }
+  return values.length;
+}
 function readTab_(tab) {
   const sheet = ss_().getSheetByName(tab);
   if (!sheet) return null;
-  const values = sheet.getDataRange().getValues();
+  const all = sheet.getDataRange().getValues();
+  const values = all.slice(0, akhirBlok_(all));
   return { tab, sheet, values, headers: (values[0] || []).slice(0, LAST_COL) };
 }
 

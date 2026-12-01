@@ -318,6 +318,44 @@ console.log('\n[Naik tingkatan]');
   });
 }
 
+console.log('\n[Baris jumlah / petunjuk di bawah senarai pelajar (seperti Sheet sebenar)]');
+{
+  const env = build();
+  // Seperti Sheet sebenar: 2 baris kosong, kemudian jumlah & petunjuk warna dalam lajur A
+  const leg = (tab, r0) => { const sh = env.ss.getSheetByName(tab); sh.getRange(r0, 1).setValue('JUMLAH PELAJAR ' + tab + ' = 2'); sh.getRange(r0 + 1, 1).setValue('BERHENTI = 0 (YANG BERTANDA HITAM)'); sh.getRange(r0 + 3, 1).setValue('TUNGGAKAN'); };
+  leg('F5', 6); leg('F1', 5);
+  const lajurA = tab => env.ss.getSheetByName(tab).getDataRange().getValues().map(r => r[0]);
+  const sed = env.call('sediakanSistem');
+  const ad = login(env, 'admin1'), kr = login(env, 'kerani1');
+  test('Sediakan Sistem: hanya blok pelajar diproses; baris jumlah tidak diberi formula', () => {
+    assert.strictEqual(sed.tab.F5.baris, 2); assert.strictEqual(sed.tab.F1.baris, 1);
+    const f = env.ss.getSheetByName('F5').f;
+    [5, 6, 7, 8, 9].forEach(r => assert.ok(!(f[r - 1] || []).some(Boolean), 'baris ' + r + ' tiada formula'));
+    assert.strictEqual(lajurA('F5')[5], 'JUMLAH PELAJAR F5 = 2');
+  });
+  test('Senarai pelajar & log masuk tidak memasukkan baris jumlah/petunjuk', () => {
+    const l = J(env.call('getAllStudents', ad, 'F5'));
+    assert.deepStrictEqual(l.map(s => s.maklumatDiri.noMaktab), ['M0501', 'M0502']);
+    assert.ok(!J(env.call('getAllStudents', ad, '')).some(s => /JUMLAH|TUNGGAKAN|BERHENTI/.test(s.maklumatDiri.nama)));
+  });
+  test('Pelajar baharu ditambah terus selepas blok; baris jumlah ditolak ke bawah dengan jarak kekal', () => {
+    for (let i = 1; i <= 3; i++) assert.ok(env.call('importPelajar', ad, [{ nama: 'Baru ' + i, noKp: '20010101010' + i, noMaktab: 'AK27000' + i, tingkatan: 1, kadar: 80, kelas: '1 A', guru: 'x' }]).success);
+    const a = lajurA('F1');
+    assert.deepStrictEqual(a.slice(1, 5), ['FARID BIN HAMID', 'BARU 1', 'BARU 2', 'BARU 3']);
+    assert.strictEqual(a[4 + 3], 'JUMLAH PELAJAR F1 = 2', 'jarak 3 baris kosong kekal');
+    near(cell(env, 'F1', 'AK270003', Z), 880);
+    assert.strictEqual(J(env.call('getAllStudents', ad, 'F1')).length, 4);
+  });
+  test('Naik tingkatan: baris jumlah/petunjuk kekal; blok pelajar sahaja ditulis semula', () => {
+    const r = env.call('jalankanNaikTingkatan', ad, 'NAIK 2027'); assert.ok(r.success, r.message);
+    assert.strictEqual(J(env.call('getAllStudents', ad, 'F2')).length, 4, 'F1 (4) -> F2');
+    assert.ok(lajurA('F1').includes('JUMLAH PELAJAR F1 = 2') && lajurA('F1').slice(1).every(x => !/BARU|FARID/.test(x)), 'F1 kosong tetapi petunjuk kekal');
+    assert.ok(lajurA('F5').includes('TUNGGAKAN'));
+    assert.deepStrictEqual(J(env.call('getAllStudents', ad, 'F5')).map(s => s.maklumatDiri.noMaktab).sort(), ['M0401', 'M0402']);
+    assert.strictEqual(J(env.call('getAllStudents', ad, 'TAMAT')).length, 2, 'arkib: 2 pelajar sahaja');
+  });
+}
+
 console.log('\n[PDF & akses ibu bapa]');
 {
   const env = build(); env.call('sediakanSistem');

@@ -120,8 +120,10 @@ function jalankanNaikTingkatan(token, sahkan) {
     // 5. Tulis semula tab aktif
     ACTIVE_TABS.forEach(t => {
       const sh = ss.getSheetByName(t);
-      const last = sh.getLastRow();
-      if (last >= 2) sh.getRange(2, 1, last - 1, LAST_COL).clearContent();
+      // Hanya blok pelajar dikosongkan; baris jumlah/petunjuk di bawah blok dikekalkan
+      const lama = akhirBlok_(sh.getDataRange().getValues()) - 1, baruN = moved[t].length;
+      if (baruN > lama && sh.getLastRow() > lama + 1) sh.insertRowsAfter(lama + 1, baruN - lama);
+      if (lama >= 1) sh.getRange(2, 1, lama, LAST_COL).clearContent();
       sh.getRange(1, 1, 1, LAST_COL).setValues([anjakTahunPengepala_(sh.getRange(1, 1, 1, LAST_COL).getValues()[0])]);
       const rows = moved[t];
       if (!rows.length) return;
