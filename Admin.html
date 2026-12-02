@@ -125,7 +125,7 @@
           <div><div class="field-label">Bantuan Pendidikan</div><input type="text" id="a_bantuan" placeholder="TIADA"></div>
           <div><div class="field-label">Kategori</div><input type="text" id="a_kategori" placeholder="-"></div>
           <div><div class="field-label">Kadar Caruman Sebulan</div><select id="a_kadar"></select></div>
-          <div><div class="field-label">Yuran Pendaftaran (RM)</div><input type="number" id="a_yuran" step="0.01" min="0" value="0"></div>
+          <div><div class="field-label">Yuran Pendaftaran (RM)</div><input type="number" id="a_yuran" step="0.01" min="0" placeholder="kosong = ikut Tetapan"></div>
           <div style="grid-column:span 2"><div class="field-label">Alamat Tetap (untuk kad rekod, pilihan)</div><input type="text" id="a_alamat"></div>
           <div><div class="field-label">No. Telefon (pilihan)</div><input type="text" id="a_telefon"></div>
         </div>
@@ -184,6 +184,7 @@
         <div class="filter-grid">
           <div><div class="field-label">Bil. bulan caruman setahun</div><input type="number" id="t_bulan" min="1" max="12"></div>
           <div><div class="field-label">Bulan mula caruman (1 = Januari)</div><input type="number" id="t_mula" min="1" max="12"></div>
+          <div><div class="field-label">Yuran pendaftaran setahun (RM)</div><input type="number" id="t_yuran" min="0" step="0.01" placeholder="cth. 150"></div>
           <div style="grid-column:span 2"><div class="field-label">Pilihan kadar sebulan (RM), pisahkan dengan koma</div><input type="text" id="t_pilihan" placeholder="cth. 0, 50, 80, 100"></div>
         </div>
         <p class="hint">Kadar caruman ditetapkan <b>bagi setiap pelajar</b>: staf memilih kadar daripada senarai ini melalui dropdown <b>Kadar Sebulan</b> di Senarai &amp; Cetak. Selepas naik tingkatan, kadar setiap pelajar dibawa ke tahun baharu tanpa perubahan; tukar mengikut keperluan.</p>
@@ -856,11 +857,11 @@
   function loadTetapan() {
     gs('getTetapan', cToken).then(t => {
       $('tTahun').textContent = t.tahun; $('t_bulan').value = t.bulan; $('t_mula').value = t.mula;
-      $('t_pilihan').value = (t.pilihanKadar || []).join(', ');
+      $('t_pilihan').value = (t.pilihanKadar || []).join(', '); $('t_yuran').value = t.yuranPendaftaran;
     }).catch(err => { if (!onSessionError(err)) showMsg('tetMsg', err.message, 'error'); });
   }
   function simpanTetapanUI() {
-    gs('simpanTetapan', cToken, { bulan:$('t_bulan').value, mula:$('t_mula').value, pilihanKadar:$('t_pilihan').value }).then(res => { msgIn('tetMsg', res); if (res.success) muatPilihanKadar(); })
+    gs('simpanTetapan', cToken, { bulan:$('t_bulan').value, mula:$('t_mula').value, pilihanKadar:$('t_pilihan').value, yuranPendaftaran:$('t_yuran').value }).then(res => { msgIn('tetMsg', res); if (res.success) muatPilihanKadar(); })
       .catch(err => { if (!onSessionError(err)) showMsg('tetMsg','Ralat: '+err.message,'error'); });
   }
   function loadUsers() {

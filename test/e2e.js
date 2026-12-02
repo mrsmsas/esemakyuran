@@ -200,6 +200,13 @@ async function step(n, fn) { try { await fn(); ok(n); } catch (e) { ko(n, e); } 
     assert.strictEqual(JSON.stringify(env.call('getPilihanKadar', env.call('loginAdmin', 'admin1', PW).token)), '[60,70,80,100]');
     await p.waitForFunction(() => [...document.querySelectorAll('#a_kadar option')].some(o => o.value === '70'));
   });
+  await step('Tetapan: yuran pendaftaran tetap boleh disimpan', async () => {
+    assert.strictEqual(await p.inputValue('#t_yuran'), '0');
+    await p.fill('#t_yuran', '120'); await p.click('text=Simpan Tetapan'); await p.waitForSelector('#tetMsg.success');
+    assert.strictEqual(env.call('getTetapan', env.call('loginAdmin', 'admin1', PW).token).yuranPendaftaran, 120);
+    await p.fill('#t_yuran', '0'); await p.click('text=Simpan Tetapan'); await p.waitForSelector('#tetMsg.success');
+    assert.strictEqual(env.call('getTetapan', env.call('loginAdmin', 'admin1', PW).token).yuranPendaftaran, 0);
+  });
   await step('Pengguna: senarai, tambah Kerani baharu, log masuk berjaya', async () => {
     await p.waitForSelector('#userWrap table'); assert.ok((await p.$$eval('#userWrap tr', r => r.length - 1)) >= 4);
     await p.fill('#u_nama', 'Kerani Tiga'); await p.fill('#u_user', 'kerani3'); await p.fill('#u_pw', 'RahsiaKerani3'); await p.click('text=Simpan Pengguna');

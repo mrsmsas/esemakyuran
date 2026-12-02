@@ -318,6 +318,42 @@ console.log('\n[Naik tingkatan]');
   });
 }
 
+console.log('\n[Yuran pendaftaran tetap (Tetapan YURAN_PENDAFTARAN)]');
+{
+  const env = build(); env.call('sediakanSistem');
+  const ad = login(env, 'admin1'), kr = login(env, 'kerani1');
+  test('Tetapan: yuran pendaftaran lalai 0; disimpan; negatif/bukan nombor ditolak; kosong = tidak diubah', () => {
+    assert.strictEqual(env.call('getTetapan', ad).yuranPendaftaran, 0);
+    assert.ok(env.call('simpanTetapan', ad, { bulan: 11, yuranPendaftaran: '150' }).success);
+    assert.strictEqual(env.call('getTetapan', ad).yuranPendaftaran, 150);
+    assert.ok(!env.call('simpanTetapan', ad, { bulan: 11, yuranPendaftaran: '-5' }).success);
+    assert.ok(!env.call('simpanTetapan', ad, { bulan: 11, yuranPendaftaran: 'abc' }).success);
+    assert.ok(env.call('simpanTetapan', ad, { bulan: 11, yuranPendaftaran: '' }).success);
+    assert.strictEqual(env.call('getTetapan', ad).yuranPendaftaran, 150);
+  });
+  test('Import: yuran kosong ikut Tetapan (150); nilai diisi (termasuk 0) dihormati', () => {
+    const b = (m, kp, x) => Object.assign({ nama: 'P ' + m, noKp: kp, noMaktab: m, noAkaun: '1', tingkatan: 1, kelas: '1 A', guru: 'c', kadar: 80 }, x);
+    assert.ok(env.call('importPelajar', ad, [b('AK270011', '100000000021'), b('AK270012', '100000000022', { yuranDaftar: 0 }), b('AK270013', '100000000023', { yuranDaftar: 90 })]).success);
+    near(cell(env, 'F1', 'AK270011', TYR[0]), 150); near(cell(env, 'F1', 'AK270012', TYR[0]), 0); near(cell(env, 'F1', 'AK270013', TYR[0]), 90);
+  });
+  test('Semakan naik tingkatan memaklumkan yuran pendaftaran 2027 yang akan dikenakan', () => {
+    assert.ok(env.call('semakNaikTingkatan', ad).isu.some(i => /Yuran pendaftaran 2027 sebanyak RM150\.00/.test(i.mesej)));
+  });
+  test('Naik tingkatan: yuran 2027 = RM150 pada lajur tahun baharu; tunggakan yuran lama kekal digabung', () => {
+    const lama = cell(env, 'F4', 'M0401', TYR[3]);
+    assert.ok(env.call('jalankanNaikTingkatan', ad, 'NAIK 2027').success);
+    near(cell(env, 'F5', 'M0401', TYR[4]), 150, 'yuran 2027'); near(cell(env, 'F5', 'M0401', TYR[3]), lama, 'tunggakan yuran 2026');
+    near(cell(env, 'F5', 'M0401', 17), lama + 150, 'jumlah tunggakan yuran');
+    near(cell(env, 'F2', 'AK270011', TYR[1]), 150); near(cell(env, 'F2', 'AK270011', TYR[0]), 150, 'yuran 2026 belum bayar kekal');
+  });
+  test('Staf boleh terima bayaran yuran pendaftaran 2027 (separa, kemudian penuh)', () => {
+    const p = env.call('loginParent', 'F5', 'M0401').student; assert.strictEqual(p.yuran.tgrYuran[4], 150);
+    assert.ok(env.call('rekodBayaran', kr, 'F5', 'M0401', 'TGR_YURAN', 4, 100, '', false, '', 'R1').success); near(cell(env, 'F5', 'M0401', TYR[4]), 50);
+    assert.ok(!env.call('rekodBayaran', kr, 'F5', 'M0401', 'TGR_YURAN', 4, 60, '', false, '', 'R2').success, 'tidak boleh lebih');
+    assert.ok(env.call('rekodBayaran', kr, 'F5', 'M0401', 'TGR_YURAN', 4, 50, '', false, '', 'R2').success); near(cell(env, 'F5', 'M0401', TYR[4]), 0);
+  });
+}
+
 console.log('\n[Baris jumlah / petunjuk di bawah senarai pelajar (seperti Sheet sebenar)]');
 {
   const env = build();

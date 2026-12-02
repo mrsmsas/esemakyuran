@@ -7,13 +7,13 @@ const TEMPLATE_HEAD = ['NAMA','NO. KP','NO. MAKTAB','NO. AKAUN','BANTUAN PENDIDI
 function getTemplateCsv(token) {
   requireRole_(token, [ROLE_ADMIN]);
   return TEMPLATE_HEAD.join(',') + '\n' +
-    'CONTOH NAMA BIN CONTOH,100101010101,AK270001,331700000000,TIADA,-,05/01/2027,1,1 BERLIAN,CIKGU CONTOH,80,0,"NO 1 JALAN CONTOH, 33000 KUALA KANGSAR",0191234567\n';
+    'CONTOH NAMA BIN CONTOH,100101010101,AK270001,331700000000,TIADA,-,05/01/2027,1,1 BERLIAN,CIKGU CONTOH,80,,"NO 1 JALAN CONTOH, 33000 KUALA KANGSAR",0191234567\n';
 }
 
 // ---------- Tetapan ----------
 function getTetapan(token) {
   requireRole_(token, [ROLE_ADMIN]);
-  return { tahun:tahunSemasa_(), bulan:bulanCaruman_(), mula:bulanMula_(), pilihanKadar:pilihanKadar_() };
+  return { tahun:tahunSemasa_(), bulan:bulanCaruman_(), mula:bulanMula_(), pilihanKadar:pilihanKadar_(), yuranPendaftaran:yuranPendaftaran_() };
 }
 // Admin & Kerani: senarai pilihan kadar untuk dropdown
 function getPilihanKadar(token) { requireRole_(token, [ROLE_ADMIN, ROLE_KERANI]); return pilihanKadar_(); }
@@ -32,9 +32,16 @@ function simpanTetapan(token, t) {
     try { pilihan = parsePilihanKadar_(t.pilihanKadar); } catch (e) { return fail_(e.message); }
     if (!pilihan.length) return fail_('Senarai pilihan kadar tidak boleh kosong.');
   }
+  let yuran = null;
+  if (t.yuranPendaftaran != null && String(t.yuranPendaftaran).trim() !== '') {
+    yuran = Number(t.yuranPendaftaran);
+    if (isNaN(yuran) || yuran < 0) return fail_('Yuran pendaftaran mesti nombor 0 atau lebih.');
+    yuran = rnd2_(yuran);
+  }
   sh.getRange(2, 2).setValue(bulan);
   setSetting_('BULAN_MULA', mula);
   if (pilihan) setSetting_('PILIHAN_KADAR', pilihan.join(','));
+  if (yuran !== null) setSetting_('YURAN_PENDAFTARAN', yuran);
   audit_(s.username, 'TETAPAN', 'Tetapan', sebelum, getTetapan(token));
   return { success:true, message:'Tetapan disimpan.' };
 }
@@ -52,7 +59,7 @@ function validateRow_(r, existing, seen) {
     noMaktab: normMaktab_(r.noMaktab), noAkaun: cleanStr_(r.noAkaun), bantuan: cleanStr_(r.bantuan) || 'TIADA',
     kategori: cleanStr_(r.kategori) || '-', tarikhDaftar: cleanStr_(r.tarikhDaftar),
     tingkatan: parseInt(r.tingkatan, 10) || 1, kelas: cleanStr_(r.kelas), guru: cleanStr_(r.guru).toUpperCase(),
-    kadar: (r.kadar === '' || r.kadar == null) ? '' : n(r.kadar), yuranDaftar: n(r.yuranDaftar),
+    kadar: (r.kadar === '' || r.kadar == null) ? '' : n(r.kadar), yuranDaftar: (r.yuranDaftar === '' || r.yuranDaftar == null) ? yuranPendaftaran_() : n(r.yuranDaftar),
     alamat: cleanStr_(r.alamat), telefon: cleanStr_(r.telefon)
   };
   if (!d.nama) e.push('Nama kosong');

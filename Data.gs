@@ -67,6 +67,8 @@ function semakKadar_(v) {
   if (senarai.indexOf(k) < 0) throw new Error('Kadar RM' + k.toFixed(2) + ' tiada dalam senarai pilihan (Tetapan)');
   return k;
 }
+// Yuran pendaftaran tetap setahun (Tetapan YURAN_PENDAFTARAN): dikenakan semasa naik tingkatan & import pelajar baharu
+function yuranPendaftaran_() { const v = rnd2_(n(getSetting_('YURAN_PENDAFTARAN', 0))); return v > 0 ? v : 0; }
 function bulanMula_() { const m = parseInt(getSetting_('BULAN_MULA', 1), 10); return (m >= 1 && m <= 12) ? m : 1; }
 function tahunSemasa_() { return parseInt(getSetting_('TAHUN_SEMASA', new Date().getFullYear()), 10); }
 function bulanCaruman_() { return n(getSetting_('BULAN_CARUMAN', 11)); }

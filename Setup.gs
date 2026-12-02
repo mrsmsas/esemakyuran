@@ -30,9 +30,9 @@ function sediakanSistemAsal_() {
 
   if (!ss.getSheetByName(SHEET_TETAPAN)) {
     const t = ss.insertSheet(SHEET_TETAPAN);
-    t.getRange(1, 1, 4, 2).setValues([
+    t.getRange(1, 1, 5, 2).setValues([
       ['TAHUN_SEMASA', tahunDariPengepala_()], ['BULAN_CARUMAN', 11],
-      ['PILIHAN_KADAR', ''], ['BULAN_MULA', 1]
+      ['PILIHAN_KADAR', ''], ['BULAN_MULA', 1], ['YURAN_PENDAFTARAN', 0]
     ]);
     lapor.tabBaharu.push(SHEET_TETAPAN);
   }
