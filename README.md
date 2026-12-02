@@ -99,8 +99,13 @@ NODE_PATH=$(npm root -g) node test/e2e.js /tmp   # 27 ujian pelayar (Playwright)
 Ujian menggunakan tiruan Google Sheets/Apps Script (`test/gas-mock.js`). **Penukaran HTML→PDF sebenar, thumbnail Drive,
 `makeCopy` dan kebenaran OAuth hanya boleh diuji dalam Apps Script** — uji dengan 2–3 pelajar dahulu.
 
+## Log masuk ibu bapa
+
+ID = **No. Maktab**, kata laluan = **No. KP pelajar** (12 digit; sempang dan ruang diabaikan). Mesej ralat sama sama ada No. Maktab
+atau No. KP yang salah. 5 percubaan gagal bagi satu No. Maktab menguncinya selama 10 minit. Pelajar tanpa No. KP yang sah diminta
+menghubungi pejabat, dan disenaraikan dalam tab **Semakan** setiap kali `sediakanSistem` dijalankan.
+
 ## Belum dibuat / perlu dibincang
 
 - Perlindungan sheet (hanya skrip boleh edit) — hidupkan semasa pelancaran.
 - Lebihan bayaran (baki negatif) tidak dibawa ke tahun depan secara automatik (amaran dipaparkan).
-- Had percubaan log masuk ibu bapa (Apps Script tiada IP klien).

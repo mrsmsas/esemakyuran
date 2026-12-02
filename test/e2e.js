@@ -51,7 +51,7 @@ async function step(n, fn) { try { await fn(); ok(n); } catch (e) { ko(n, e); } 
   let p = await newPage();
   await step('Senarai tingkatan dimuat dinamik (F1–F5)', async () => { await p.waitForFunction(() => document.querySelectorAll('#tingkatanSelect option').length === 6); });
   await step('Log masuk ibu bapa: maklumat & jadual tunggakan mengikut tahun pengepala', async () => {
-    await p.selectOption('#tingkatanSelect', 'F5'); await p.fill('#idInput', 'M0502'); await p.click('#parentLoginForm button');
+    await p.selectOption('#tingkatanSelect', 'F5'); await p.fill('#idInput', 'M0502'); await p.fill('#kpInput', '100000-00-0002'); await p.click('#parentLoginForm button');
     await p.waitForSelector('#parentDashboard:not(.hidden)');
     const t = await p.textContent('#parentDashboard');
     assert.ok(t.includes('BAKAR BIN ALI') && t.includes('2022') && t.includes('2026') && t.includes('RM 880.00') && t.includes('RM 120.00'));
@@ -59,8 +59,11 @@ async function step(n, fn) { try { await fn(); ok(n); } catch (e) { ko(n, e); } 
   await step('Ibu bapa muat turun notis PDF', async () => { await p.click('text=Jana Notis PDF'); await p.waitForFunction(() => window.__dl.length === 1); });
   await step('Maklumat salah ditolak dengan mesej', async () => {
     await p.reload(); await p.waitForFunction(() => document.querySelectorAll('#tingkatanSelect option').length === 6);
-    await p.selectOption('#tingkatanSelect', 'F5'); await p.fill('#idInput', 'XXXX'); await p.click('#parentLoginForm button');
-    await p.waitForSelector('#loginMsg.error'); assert.ok((await p.textContent('#loginMsg')).includes('tidak dijumpai'));
+    await p.selectOption('#tingkatanSelect', 'F5'); await p.fill('#idInput', 'M0502'); await p.click('#parentLoginForm button');
+    await p.waitForSelector('#loginMsg.error'); assert.ok((await p.textContent('#loginMsg')).includes('No. Kad Pengenalan'), 'KP wajib');
+    await p.fill('#kpInput', '999999999999'); await p.click('#parentLoginForm button');
+    await p.waitForFunction(() => /tidak sepadan/.test(document.getElementById('loginMsg').textContent));
+    assert.strictEqual(await p.$eval('#kpInput', e => e.type), 'password');
   });
   await p.close();
 

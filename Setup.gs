@@ -39,7 +39,7 @@ function sediakanSistemAsal_() {
   if (!ss.getSheetByName(SHEET_LEJAR)) { ensureLejar_(); lapor.tabBaharu.push(SHEET_LEJAR); }
   if (!ss.getSheetByName(SHEET_AUDIT)) { audit_('sistem', 'SEDIAKAN_SISTEM', '', '', ''); lapor.tabBaharu.push(SHEET_AUDIT); }
 
-  const mismatch = [], kadarWujud = [];
+  const mismatch = [], kadarWujud = [], idTiada = [];
   ACTIVE_TABS.forEach(tab => {
     const sh = ss.getSheetByName(tab);
     if (!sh) return;
@@ -57,6 +57,10 @@ function sediakanSistemAsal_() {
       const r = i + 2, v = vals[i], f = forms[i];
       if (!v[COL.NAMA - 1]) { xOut.push([f[COL.BAYARAN_SEMASA - 1] || v[COL.BAYARAN_SEMASA - 1]]); slotOut.push([f[slotCol - 1] || v[slotCol - 1]]); qOut.push([f[COL.JML_TGK_YUR - 1] || v[COL.JML_TGK_YUR - 1]]); yOut.push([f[COL.JML_TGK_CARUMAN - 1] || v[COL.JML_TGK_CARUMAN - 1]]); continue; }
 
+      // Log masuk ibu bapa memerlukan No. Maktab + No. KP (12 digit)
+      const kpD = String(v[COL.NO_KP - 1] == null ? '' : v[COL.NO_KP - 1]).replace(/\D/g, '');
+      if (!String(v[COL.NO_MAKTAB - 1] || '').trim()) idTiada.push([tab, '', v[COL.NAMA - 1], '', '', 'No. Maktab kosong: ibu bapa tidak boleh log masuk']);
+      else if (kpD.length !== 12) idTiada.push([tab, v[COL.NO_MAKTAB - 1], v[COL.NAMA - 1], String(v[COL.NO_KP - 1] || ''), '', kpD ? 'No. KP bukan 12 digit: semak sebelum ibu bapa log masuk' : 'No. KP kosong: ibu bapa tidak boleh log masuk']);
       kadarWujud.push(n(v[COL.KADAR - 1]));      // teks (cth. PENGECUALIAN) dikira 0
       // X: bayaran
       const xF = f[COL.BAYARAN_SEMASA - 1];
@@ -98,8 +102,10 @@ function sediakanSistemAsal_() {
   const lastS = sem.getLastRow();
   if (lastS >= 1) sem.getRange(1, 1, lastS, 6).clearContent();
   sem.getRange(1, 1, 1, 6).setValues([['Tab', 'No. Maktab', 'Nama', 'Nilai semasa (tunggakan tahun ini)', 'Dijangka (W − X)', 'Catatan']]);
-  if (mismatch.length) sem.getRange(2, 1, Math.min(mismatch.length, 1000), 6).setValues(mismatch.slice(0, 1000));
-  lapor.semakan = mismatch.length;
+  const semua = mismatch.concat(idTiada).slice(0, 1000);
+  if (semua.length) sem.getRange(2, 1, semua.length, 6).setValues(semua);
+  lapor.semakan = mismatch.length; lapor.idTidakLengkap = idTiada.length;
   lapor.nota = mismatch.length ? 'Semak tab "Semakan": ' + mismatch.length + ' pelajar nilainya tidak sama dengan baki; ia dibiarkan sebagai nilai manual.' : 'Semua data konsisten.';
+  if (idTiada.length) lapor.nota += ' ' + idTiada.length + ' pelajar tiada No. Maktab / No. KP yang sah (lihat tab "Semakan").';
   return lapor;
 }

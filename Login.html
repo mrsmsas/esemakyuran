@@ -28,7 +28,9 @@
       <div class="field-label">Pilih Tingkatan</div>
       <select id="tingkatanSelect"><option value="">Memuatkan...</option></select>
       <div class="field-label">No. Maktab</div>
-      <input type="text" id="idInput" placeholder="Cth: AK221162" onkeydown="if(event.key==='Enter')doLoginParent()">
+      <input type="text" id="idInput" placeholder="Cth: AK221162" autocomplete="username" onkeydown="if(event.key==='Enter')doLoginParent()">
+      <div class="field-label">No. Kad Pengenalan Pelajar (kata laluan)</div>
+      <input type="password" id="kpInput" placeholder="Cth: 130108120107" inputmode="numeric" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLoginParent()">
       <button class="btn btn-primary" style="width:100%" onclick="doLoginParent()">Semak Status Yuran</button>
     </div>
 
@@ -110,12 +112,13 @@
 
   // ---- LOGIN IBU BAPA ----
   function doLoginParent() {
-    const val = $('idInput').value.trim(), tab = $('tingkatanSelect').value;
+    const val = $('idInput').value.trim(), kp = $('kpInput').value.trim(), tab = $('tingkatanSelect').value;
     if (!tab) { showMsg('loginMsg','Sila pilih tingkatan dahulu.','error'); return; }
     if (!val) { showMsg('loginMsg','Sila masukkan No. Maktab.','error'); return; }
+    if (!kp) { showMsg('loginMsg','Sila masukkan No. Kad Pengenalan pelajar.','error'); return; }
     const btn = document.querySelector('#parentLoginForm button');
     btn.textContent='Sedang mencari...'; btn.disabled=true; $('loginMsg').style.display='none';
-    gs('loginParent', tab, val).then(res => {
+    gs('loginParent', tab, val, kp).then(res => {
       btn.textContent='Semak Status Yuran'; btn.disabled=false;
       if (res.success) { cParentToken=res.token; renderParent(res.student); show('parentDashboard'); hide('loginScreen'); }
       else showMsg('loginMsg', res.message, 'error');
