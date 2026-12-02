@@ -12,6 +12,8 @@ function fmtTarikh(v) {
   catch (e) { return String(v); }
 }
 function normMaktab_(v) { return String(v == null ? '' : v).trim().toUpperCase(); }
+// No. KP: digit sahaja; 11 digit (sifar hadapan hilang kerana sel nombor, cth. lahir 2009) dipulihkan kepada 12
+function normKp_(v) { const d = String(v == null ? '' : v).replace(/\D/g, ''); return d.length === 11 ? '0' + d : d; }
 function fail_(msg, extra) { return Object.assign({ success:false, message:msg }, extra || {}); }
 
 // ---------- Tab ----------

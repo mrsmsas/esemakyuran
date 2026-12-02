@@ -58,7 +58,7 @@ function sediakanSistemAsal_() {
       if (!v[COL.NAMA - 1]) { xOut.push([f[COL.BAYARAN_SEMASA - 1] || v[COL.BAYARAN_SEMASA - 1]]); slotOut.push([f[slotCol - 1] || v[slotCol - 1]]); qOut.push([f[COL.JML_TGK_YUR - 1] || v[COL.JML_TGK_YUR - 1]]); yOut.push([f[COL.JML_TGK_CARUMAN - 1] || v[COL.JML_TGK_CARUMAN - 1]]); continue; }
 
       // Log masuk ibu bapa memerlukan No. Maktab + No. KP (12 digit)
-      const kpD = String(v[COL.NO_KP - 1] == null ? '' : v[COL.NO_KP - 1]).replace(/\D/g, '');
+      const kpD = normKp_(v[COL.NO_KP - 1]);
       if (!String(v[COL.NO_MAKTAB - 1] || '').trim()) idTiada.push([tab, '', v[COL.NAMA - 1], '', '', 'No. Maktab kosong: ibu bapa tidak boleh log masuk']);
       else if (kpD.length !== 12) idTiada.push([tab, v[COL.NO_MAKTAB - 1], v[COL.NAMA - 1], String(v[COL.NO_KP - 1] || ''), '', kpD ? 'No. KP bukan 12 digit: semak sebelum ibu bapa log masuk' : 'No. KP kosong: ibu bapa tidak boleh log masuk']);
       kadarWujud.push(n(v[COL.KADAR - 1]));      // teks (cth. PENGECUALIAN) dikira 0

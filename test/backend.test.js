@@ -451,6 +451,12 @@ console.log('\n[PDF & akses ibu bapa]');
     assert.ok(env.ss.getSheetByName('Semakan').getDataRange().getValues().some(x => x[1] === 'M0402' && /No\. KP kosong/.test(x[5])));
     env.ss.getSheetByName('F4').getRange(3, 3).setValue('100000000004');
   });
+  test('Ibu bapa: No. KP disimpan sebagai nombor (sifar hadapan hilang, cth. lahir 2009) masih boleh log masuk', () => {
+    env.ss.getSheetByName('F4').getRange(3, 3).setValue(90101080123);
+    assert.ok(env.call('loginParent', 'F4', 'M0402', '090101-08-0123').success);
+    assert.strictEqual(env.call('sediakanSistem').idTidakLengkap, 0);
+    env.ss.getSheetByName('F4').getRange(3, 3).setValue('100000000004');
+  });
   test('Ibu bapa tidak boleh memanggil fungsi admin', () => {
     assert.throws(() => env.call('getAllStudents', p.token, ''), /Sesi tamat/);
     assert.throws(() => env.call('rekodBayaran', p.token, 'F5', 'M0502', 'CARUMAN_SEMASA', '', 5, '', true), /Sesi tamat/);

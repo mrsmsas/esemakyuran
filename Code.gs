@@ -18,7 +18,7 @@ function include(filename) {
 // Ibu bapa: ID = No. Maktab, kata laluan = No. KP pelajar (12 digit; sempang/ruang diabaikan).
 // Had percubaan: 5 kali gagal bagi satu No. Maktab -> dikunci 10 minit. Mesej ralat tidak membezakan ID/KP salah.
 function loginParent(tab, idInput, kpInput) {
-  const id = normMaktab_(idInput), kp = String(kpInput == null ? '' : kpInput).replace(/\D/g, '');
+  const id = normMaktab_(idInput), kp = normKp_(kpInput);
   if (!id) return fail_('Sila masukkan No. Maktab.');
   if (!kp) return fail_('Sila masukkan No. Kad Pengenalan pelajar.');
   if (listTabs_().indexOf(String(tab)) < 0) return fail_('Sila pilih tingkatan yang sah.');
@@ -33,7 +33,7 @@ function loginParent(tab, idInput, kpInput) {
       if (t.values[i][COL.NAMA - 1] && normMaktab_(t.values[i][COL.NO_MAKTAB - 1]) === id) { found = i; break; }
     }
     if (found < 0) return gagal();
-    const kpSebenar = String(t.values[found][COL.NO_KP - 1] == null ? '' : t.values[found][COL.NO_KP - 1]).replace(/\D/g, '');
+    const kpSebenar = normKp_(t.values[found][COL.NO_KP - 1]);
     if (kpSebenar.length < 6) return fail_('No. KP pelajar belum direkodkan dalam sistem. Sila hubungi pejabat maktab.');
     if (kpSebenar !== kp) return gagal();
     cache.remove(fk);
