@@ -356,6 +356,38 @@ console.log('\n[Baris jumlah / petunjuk di bawah senarai pelajar (seperti Sheet 
   });
 }
 
+console.log('\n[Penapis (filter) menyembunyikan pelajar — seperti Sheet ujian sebenar]');
+{
+  const { penapisNama } = require('./gas-mock');
+  const env = build();
+  const semua = tab => env.ss.getSheetByName(tab).getDataRange().getValues().slice(1).map(r => String(r[0])).filter(Boolean);
+  const pen = {}; ['F1', 'F2', 'F3', 'F4', 'F5'].forEach(t => { pen[t] = penapisNama(env.ss.getSheetByName(t), semua(t)); });
+  test('Tiruan: tanpa pembaikan, tulisan ke baris tersembunyi memang hilang', () => {
+    env.ss.getSheetByName('F4').getRange(2, X).setFormula('=5'); assert.notStrictEqual(env.ss.getSheetByName('F4').f[1][X - 1], '=5');
+  });
+  env.call('sediakanSistem');
+  const ad = login(env, 'admin1'), kr = login(env, 'kerani1');
+  test('Sediakan Sistem: formula bayaran (X) dipasang walaupun penapis aktif; kriteria penapis dipulihkan', () => {
+    assert.ok(/SUMIFS/.test(env.ss.getSheetByName('F4').f[find(env, 'F4', 'M0401') - 1][X - 1]));
+    assert.ok(/SUMIFS/.test(env.ss.getSheetByName('F1').f[find(env, 'F1', 'M0101') - 1][X - 1]));
+    assert.deepStrictEqual(J(pen.F4.getColumnFilterCriteria(1).getHiddenValues()), J(semua('F4')));
+  });
+  test('Bayaran semasa mengurangkan baki; tunggakan lama ditulis; tukar kadar ditulis — semua dengan penapis aktif', () => {
+    near(cell(env, 'F4', 'M0401', Z), 880);
+    assert.ok(env.call('rekodBayaran', kr, 'F4', 'M0401', 'CARUMAN', '', 200, '', false, '', 'R1').success);
+    near(cell(env, 'F4', 'M0401', Z), 680);
+    assert.ok(env.call('rekodBayaran', kr, 'F5', 'M0502', 'CARUMAN', '', 50, '', false, '', 'R2').success);
+    near(cell(env, 'F5', 'M0502', TCR[2]), 70, 'tunggakan lama 120 - 50');
+    assert.ok(env.call('tetapkanKadar', kr, 'F1', 'M0101', 100).success); near(cell(env, 'F1', 'M0101', K), 100);
+    assert.ok(pen.F5.getColumnFilterCriteria(1), 'penapis F5 kekal');
+  });
+  test('Naik tingkatan dengan penapis aktif: data dipindah, tiada yang hilang', () => {
+    const r = env.call('jalankanNaikTingkatan', ad, 'NAIK 2027'); assert.ok(r.success, r.message);
+    assert.ok(find(env, 'F5', 'M0401') > 0 && find(env, 'F2', 'M0101') > 0);
+    near(cell(env, 'F5', 'M0401', TCR[3]), 680, 'baki 2026 selepas bayaran 200');
+  });
+}
+
 console.log('\n[PDF & akses ibu bapa]');
 {
   const env = build(); env.call('sediakanSistem');

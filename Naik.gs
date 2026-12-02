@@ -64,7 +64,9 @@ function anjakTahunPengepala_(v) {
   return v.map((x, i) => (i >= COL.KADAR - 1 && typeof x === 'string') ? x.replace(/\b(20\d{2})\b/g, (m) => String(parseInt(m, 10) + 1)) : x);
 }
 
-function jalankanNaikTingkatan(token, sahkan) {
+// Dibalut: penapis (filter) dibuang sementara supaya tulisan ke F1–F5 tidak hilang (lihat tanpaPenapis_)
+function jalankanNaikTingkatan() { const a = arguments; return tanpaPenapis_(() => jalankanNaikTingkatanAsal_.apply(null, a)); }
+function jalankanNaikTingkatanAsal_(token, sahkan) {
   const sess = requireRole_(token, [ROLE_ADMIN]);
   const p = pratonton_();
   if (String(sahkan || '').trim() !== 'NAIK ' + p.tahunBaru) return fail_('Pengesahan tidak sepadan. Taip: NAIK ' + p.tahunBaru);

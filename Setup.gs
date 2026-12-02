@@ -22,7 +22,9 @@ function tahunDariPengepala_() {
   return new Date().getFullYear();
 }
 
-function sediakanSistem_() {
+// Dibalut: penapis (filter) dibuang sementara supaya tulisan ke F1–F5 tidak hilang (lihat tanpaPenapis_)
+function sediakanSistem_() { const a = arguments; return tanpaPenapis_(() => sediakanSistemAsal_.apply(null, a)); }
+function sediakanSistemAsal_() {
   const ss = ss_();
   const lapor = { tab:{}, tabBaharu:[], semakan:0 };
 

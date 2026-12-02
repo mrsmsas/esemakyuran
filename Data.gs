@@ -71,6 +71,26 @@ function bulanMula_() { const m = parseInt(getSetting_('BULAN_MULA', 1), 10); re
 function tahunSemasa_() { return parseInt(getSetting_('TAHUN_SEMASA', new Date().getFullYear()), 10); }
 function bulanCaruman_() { return n(getSetting_('BULAN_CARUMAN', 11)); }
 
+// ---------- Penapis (filter) pada tab pelajar ----------
+// Google Sheets TIDAK menulis ke baris yang disembunyikan oleh penapis (filter). Sheet sebenar ada penapis
+// pada lajur NAMA yang menyembunyikan hampir semua pelajar, jadi semua tulisan ke F1–F5 hilang senyap.
+// Penyelesaian: buang kriteria penapis sementara, jalankan kerja, kemudian pulihkan kriteria asal.
+function tanpaPenapis_(fn) {
+  const simpan = [];
+  try {
+    listTabs_().forEach(t => {
+      const sh = ss_().getSheetByName(t), fl = sh && sh.getFilter();
+      if (!fl) return;
+      const c0 = fl.getRange().getColumn(), nc = fl.getRange().getNumColumns(), k = [];
+      for (let c = c0; c < c0 + nc; c++) { const cr = fl.getColumnFilterCriteria(c); if (cr) { k.push([c, cr]); fl.removeColumnFilterCriteria(c); } }
+      if (k.length) simpan.push([fl, k]);
+    });
+    return fn();
+  } finally {
+    simpan.forEach(([fl, k]) => k.forEach(([c, cr]) => { try { fl.setColumnFilterCriteria(c, cr); } catch (e) { /* kekalkan tanpa penapis jika gagal */ } }));
+  }
+}
+
 // ---------- Baca tab / cari pelajar ----------
 // Blok pelajar = baris 2 hingga sebelum baris pertama yang NAMA kosong.
 // Apa-apa di bawah (cth. "JUMLAH PELAJAR T5 = 138", petunjuk warna) bukan pelajar dan tidak disentuh.

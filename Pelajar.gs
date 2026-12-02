@@ -133,7 +133,9 @@ function tulisPelajar_(d) {
   return { tab, rowIndex:r };
 }
 
-function importPelajar(token, rows) {
+// Dibalut: penapis (filter) dibuang sementara supaya tulisan ke F1–F5 tidak hilang (lihat tanpaPenapis_)
+function importPelajar() { const a = arguments; return tanpaPenapis_(() => importPelajarAsal_.apply(null, a)); }
+function importPelajarAsal_(token, rows) {
   const s = requireRole_(token, [ROLE_ADMIN]);
   if (!rows || !rows.length) return fail_('Tiada data untuk diimport.');
   if (rows.length > 600) return fail_('Maksimum 600 baris sekali import.');
@@ -153,7 +155,9 @@ function importPelajar(token, rows) {
 
 function tambahPelajar(token, obj) { return importPelajar(token, [obj]); }
 
-function kemasKiniPelajar(token, tab, noMaktab, perubahan) {
+// Dibalut: penapis (filter) dibuang sementara supaya tulisan ke F1–F5 tidak hilang (lihat tanpaPenapis_)
+function kemasKiniPelajar() { const a = arguments; return tanpaPenapis_(() => kemasKiniPelajarAsal_.apply(null, a)); }
+function kemasKiniPelajarAsal_(token, tab, noMaktab, perubahan) {
   const s = requireRole_(token, [ROLE_ADMIN]);
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
@@ -192,7 +196,9 @@ function kemasKiniPelajar(token, tab, noMaktab, perubahan) {
 }
 
 // Admin & Kerani: tetapkan kadar caruman sebulan seorang pelajar (dropdown; mesti dalam senarai pilihan Tetapan)
-function tetapkanKadar(token, tab, noMaktab, kadar) {
+// Dibalut: penapis (filter) dibuang sementara supaya tulisan ke F1–F5 tidak hilang (lihat tanpaPenapis_)
+function tetapkanKadar() { const a = arguments; return tanpaPenapis_(() => tetapkanKadarAsal_.apply(null, a)); }
+function tetapkanKadarAsal_(token, tab, noMaktab, kadar) {
   const s = requireRole_(token, [ROLE_ADMIN, ROLE_KERANI]);
   if (!isActiveTab_(String(tab))) return fail_('Kadar hanya boleh ditukar bagi pelajar aktif (F1–F5).');
   let k;
@@ -218,7 +224,9 @@ function tetapkanKadar(token, tab, noMaktab, kadar) {
 }
 
 // Kemas kini kelas & homeroom secara pukal selepas naik tingkatan: [{noMaktab, kelas, guru}]
-function kemasKiniKelasPukal(token, rows) {
+// Dibalut: penapis (filter) dibuang sementara supaya tulisan ke F1–F5 tidak hilang (lihat tanpaPenapis_)
+function kemasKiniKelasPukal() { const a = arguments; return tanpaPenapis_(() => kemasKiniKelasPukalAsal_.apply(null, a)); }
+function kemasKiniKelasPukalAsal_(token, rows) {
   const s = requireRole_(token, [ROLE_ADMIN]);
   if (!rows || !rows.length) return fail_('Tiada data.');
   const lock = LockService.getScriptLock();
