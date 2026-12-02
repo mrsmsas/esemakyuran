@@ -81,6 +81,7 @@
     <section id="view-lejar" class="hidden">
       <div class="card">
         <h2>Lejar Bayaran</h2>
+        <p class="hint">Lejar menyenaraikan bayaran yang <b>sudah direkod</b>. Untuk merekod bayaran baharu, taip nama / no. maktab dalam Carian dan klik <b>Rekod Bayaran</b> pada pelajar yang dipaparkan (atau klik <b>Rekod</b> di Senarai &amp; Cetak).</p>
         <div class="filter-grid">
           <div><div class="field-label">Carian (nama / no. maktab)</div><input type="text" id="lejarQ" oninput="debounceLejar()"></div>
           <div><div class="field-label">Dari tarikh bayaran</div><input type="date" id="lejarDari" onchange="loadLejar()"></div>
@@ -123,8 +124,8 @@
           <div><div class="field-label">Tarikh Daftar</div><input type="text" id="a_tarikh" placeholder="dd/mm/yyyy"></div>
           <div><div class="field-label">Bantuan Pendidikan</div><input type="text" id="a_bantuan" placeholder="TIADA"></div>
           <div><div class="field-label">Kategori</div><input type="text" id="a_kategori" placeholder="-"></div>
-          <div><div class="field-label">Kadar Caruman (kosong = ikut Tetapan)</div><input type="number" id="a_kadar" step="0.01" min="0"></div>
-          <div><div class="field-label">Yuran Pendaftaran (RM)</div><input type="number" id="a_yuran" step="0.01" min="0" value="0"></div>
+          <div><div class="field-label">Kadar Caruman Sebulan</div><select id="a_kadar"></select></div>
+          <div><div class="field-label">Yuran Pendaftaran (RM)</div><input type="number" id="a_yuran" step="0.01" min="0" placeholder="kosong = ikut Tetapan"></div>
           <div style="grid-column:span 2"><div class="field-label">Alamat Tetap (untuk kad rekod, pilihan)</div><input type="text" id="a_alamat"></div>
           <div><div class="field-label">No. Telefon (pilihan)</div><input type="text" id="a_telefon"></div>
         </div>
@@ -183,13 +184,10 @@
         <div class="filter-grid">
           <div><div class="field-label">Bil. bulan caruman setahun</div><input type="number" id="t_bulan" min="1" max="12"></div>
           <div><div class="field-label">Bulan mula caruman (1 = Januari)</div><input type="number" id="t_mula" min="1" max="12"></div>
-          <div><div class="field-label">Kadar sebulan — Tingkatan 1 (RM)</div><input type="number" id="t_F1" step="0.01" min="0"></div>
-          <div><div class="field-label">Kadar sebulan — Tingkatan 2 (RM)</div><input type="number" id="t_F2" step="0.01" min="0"></div>
-          <div><div class="field-label">Kadar sebulan — Tingkatan 3 (RM)</div><input type="number" id="t_F3" step="0.01" min="0"></div>
-          <div><div class="field-label">Kadar sebulan — Tingkatan 4 (RM)</div><input type="number" id="t_F4" step="0.01" min="0"></div>
-          <div><div class="field-label">Kadar sebulan — Tingkatan 5 (RM)</div><input type="number" id="t_F5" step="0.01" min="0"></div>
+          <div><div class="field-label">Yuran pendaftaran setahun (RM)</div><input type="number" id="t_yuran" min="0" step="0.01" placeholder="cth. 150"></div>
+          <div style="grid-column:span 2"><div class="field-label">Pilihan kadar sebulan (RM), pisahkan dengan koma</div><input type="text" id="t_pilihan" placeholder="cth. 0, 50, 80, 100"></div>
         </div>
-        <p class="hint">Kadar digunakan untuk pelajar baharu dan semasa naik tingkatan. Tetapkan kadar tahun hadapan <b>sebelum</b> menjalankan naik tingkatan.</p>
+        <p class="hint">Kadar caruman ditetapkan <b>bagi setiap pelajar</b>: staf memilih kadar daripada senarai ini melalui dropdown <b>Kadar Sebulan</b> di Senarai &amp; Cetak. Selepas naik tingkatan, kadar setiap pelajar dibawa ke tahun baharu tanpa perubahan; tukar mengikut keperluan.</p>
         <div id="tetMsg" class="msg"></div>
         <button class="btn btn-primary btn-sm" onclick="simpanTetapanUI()">Simpan Tetapan</button>
       </div>
@@ -291,7 +289,7 @@
     <div class="field-label">Bantuan Pendidikan</div><input type="text" id="e_bantuan">
     <div class="field-label">Kategori</div><input type="text" id="e_kategori">
     <div class="field-label">Tarikh Daftar</div><input type="text" id="e_tarikh">
-    <div class="field-label">Kadar Caruman Sebulan (RM)</div><input type="number" id="e_kadar" step="0.01" min="0">
+    <div class="field-label">Kadar Caruman Sebulan</div><select id="e_kadar"></select>
     <div class="field-label">Alamat Tetap</div><input type="text" id="e_alamat">
     <div class="field-label">No. Telefon</div><input type="text" id="e_telefon">
     <div id="editMsg" class="msg"></div>
@@ -318,6 +316,7 @@
 
 <script>
   // ================= STATE =================
+  let pilihanKadar = [];
   let allStudents = [], visibleRows = [], payStudent = null, editStudent = null, tabList = [], naikOk = false, naikTeks = '', importRows = null, lejarTimer = null;
   const selected = new Set();                 // kunci "F4|M0401" (tab|no. maktab)
   const BULK_CHUNK = 25;                      // saiz mula; dibahagi dua automatik jika penukaran PDF gagal (<= BULK_MAX di Config.gs)
@@ -347,7 +346,32 @@
     show('adminDashboard');
     loadTabs();
     gs('getTahunSemasa', cToken).then(t => { $('kadKiri').value = t.tahun - 1; $('kadKanan').value = t.tahun; }).catch(onSessionError);
+    muatPilihanKadar();
     loadAllStudents();
+  }
+  // ---- Kadar caruman: dropdown pilihan (senarai dari Tetapan) ----
+  function muatPilihanKadar() {
+    return gs('getPilihanKadar', cToken).then(l => { pilihanKadar = l || []; isiPilihanKadar('a_kadar', ''); if (allStudents.length) renderTable(); }).catch(onSessionError);
+  }
+  function opsyenKadar(cur) {
+    const c = (cur === '' || cur == null) ? null : Math.round(Number(cur) * 100) / 100;
+    let h = c === null ? '<option value="">— pilih —</option>' : '';
+    if (c !== null && pilihanKadar.indexOf(c) < 0) h += `<option value="${c}" selected>RM${c.toFixed(2)} (tiada dalam senarai)</option>`;
+    return h + pilihanKadar.map(k => `<option value="${k}" ${k === c ? 'selected' : ''}>RM${k.toFixed(2)}</option>`).join('');
+  }
+  function isiPilihanKadar(id, cur) { const el = $(id); if (el) el.innerHTML = opsyenKadar(cur); }
+  function tukarKadar(sel) {
+    const s = findByKey(sel.dataset.k); if (!s) return;
+    const lama = s.yuran.kadarCaruman;
+    sel.disabled = true;
+    gs('tetapkanKadar', cToken, s.tab, s.maklumatDiri.noMaktab, sel.value).then(res => {
+      sel.disabled = false;
+      if (!res.success) { sel.value = lama; $('bulkProgress').textContent = res.message; $('bulkProgress').className = 'progress show'; return; }
+      const i = allStudents.findIndex(x => keyOf(x) === keyOf(s));
+      if (i > -1) { const old = allStudents[i].maklumatDiri; allStudents[i] = res.student; allStudents[i].maklumatDiri.alamat = old.alamat; allStudents[i].maklumatDiri.telefon = old.telefon; }
+      renderTable();
+      $('bulkProgress').textContent = res.message; $('bulkProgress').className = 'progress show';
+    }).catch(err => { sel.disabled = false; sel.value = lama; onSessionError(err); });
   }
 
   function loadTabs() {
@@ -420,7 +444,7 @@
     const allChecked = visibleRows.length > 0 && visibleRows.every(s => selected.has(keyOf(s)));
     let html = `<div class="table-scroll"><table><tr>
       <th style="width:34px"><input type="checkbox" class="chk" ${allChecked?'checked':''} onchange="selectVisible(this.checked)" title="Pilih semua dipaparkan"></th>
-      <th>Nama</th><th>Tingkatan</th><th>Kelas</th><th>No. Maktab</th>
+      <th>Nama</th><th>Tingkatan</th><th>Kelas</th><th>No. Maktab</th><th>Kadar Sebulan</th>
       <th class="num">Tgk. Caruman</th><th class="num">Tgk. Pendaftaran</th><th class="num">Jumlah Tunggakan</th>
       <th class="num">Baki Semasa</th><th></th></tr>`;
     visibleRows.forEach(s => {
@@ -429,6 +453,7 @@
         <td><input type="checkbox" class="chk" data-k="${esc(k)}" ${on?'checked':''} onchange="toggleRow(this.dataset.k,this.checked)"></td>
         <td>${esc(s.maklumatDiri.nama)}</td><td>${esc(s.aktif ? 'T'+s.tab.slice(1) : s.tabLabel)}</td>
         <td>${esc(s.maklumatDiri.kelas)}</td><td>${esc(s.maklumatDiri.noMaktab)}</td>
+        <td>${s.aktif ? `<select class="sel-kadar" data-k="${esc(k)}" onchange="tukarKadar(this)" title="Kadar caruman sebulan">${opsyenKadar(y.kadarCaruman)}</select>` : '-'}</td>
         <td class="num">${RM(y.jmlTgrCaruman)}</td><td class="num">${RM(y.jmlTgrYuran)}</td>
         <td class="num"><b>${RM(tgk(s))}</b></td>
         <td class="num">${s.aktif ? `<span class="cell-baki ${st.key}">${RM(y.baki)}</span>` : '-'}</td>
@@ -618,6 +643,7 @@
         const i = allStudents.findIndex(x => keyOf(x) === keyOf(s));
         if (i > -1) { const old = allStudents[i].maklumatDiri; allStudents[i] = res.student; allStudents[i].maklumatDiri.alamat = old.alamat; allStudents[i].maklumatDiri.telefon = old.telefon; }
         renderTable(); closeModal('paymentModal');
+        if (!$('view-lejar').classList.contains('hidden')) loadLejar();
         $('bulkProgress').textContent = res.message; $('bulkProgress').className = 'progress show';
       }).catch(err => { $('btnPay').disabled = false; if (!onSessionError(err)) showMsg('modalMsg','Ralat: '+err.message,'error'); });
   }
@@ -628,7 +654,7 @@
     $('editWho').textContent = m.noMaktab + ' — ' + s.tabLabel;
     $('e_nama').value = m.nama||''; $('e_kp').value = m.noKp||''; $('e_akaun').value = m.noAkaun||''; $('e_kelas').value = m.kelas||'';
     $('e_guru').value = m.guru||''; $('e_bantuan').value = m.bantuanPend||''; $('e_kategori').value = m.kategori||'';
-    $('e_tarikh').value = m.tarikhDaftar||''; $('e_kadar').value = s.yuran.kadarCaruman; $('e_alamat').value = m.alamat||''; $('e_telefon').value = m.telefon||'';
+    $('e_tarikh').value = m.tarikhDaftar||''; isiPilihanKadar('e_kadar', s.yuran.kadarCaruman); $('e_alamat').value = m.alamat||''; $('e_telefon').value = m.telefon||'';
     $('editMsg').style.display = 'none'; $('editModal').classList.add('show');
   }
   function submitEdit() {
@@ -652,7 +678,8 @@
       .catch(err => { if (!onSessionError(err)) $('lejarWrap').innerHTML = '<div class="loader">Ralat: '+esc(err.message)+'</div>'; });
   }
   function renderLejar() {
-    if (!lejarRows.length) { $('lejarWrap').innerHTML = '<div class="loader">Tiada rekod.</div>'; updateLejarInfo(); return; }
+    const pelajar = lejarPadanan();
+    if (!lejarRows.length) { $('lejarWrap').innerHTML = pelajar + '<div class="loader">' + (pelajar ? 'Tiada bayaran direkod lagi bagi carian ini.' : 'Tiada rekod.') + '</div>'; updateLejarInfo(); return; }
     const semua = lejarRows.every(r => lejarPilih.has(r.id));
     $('lejarWrap').innerHTML = `<div class="table-scroll"><table><tr><th style="width:34px"><input type="checkbox" class="chk" ${semua?'checked':''} onchange="lejarPilihSemua(this.checked)"></th>
       <th>Tarikh Bayaran</th><th>No. Resit</th><th>Nama</th><th>No. Maktab</th><th>Jenis</th><th class="num">Jumlah</th><th>Peruntukan</th><th>Catatan</th><th>Oleh</th><th>Status</th><th></th></tr>` +
@@ -665,7 +692,18 @@
           <td>${aktif ? '<span class="badge badge-ok">AKTIF</span>' : '<span class="badge badge-owe" title="'+esc(r.sebabBatal)+'">BATAL</span>'}</td>
           <td style="white-space:nowrap">${aktif ? '<button class="link-btn" data-id="'+esc(r.id)+'" onclick="lejarEdit(this.dataset.id)">Sunting</button> | <button class="link-btn" data-id="'+esc(r.id)+'" onclick="lejarBatal(this.dataset.id)">Batal</button>' : ''}</td></tr>`;
       }).join('') + '</table></div>';
+    if (pelajar) $('lejarWrap').insertAdjacentHTML('afterbegin', pelajar);
     updateLejarInfo();
+  }
+  // Pelajar yang sepadan dengan carian Lejar: terus boleh rekod bayaran dari sini
+  function lejarPadanan() {
+    const q = ($('lejarQ').value || '').trim().toUpperCase();
+    if (q.length < 3) return '';
+    const m = allStudents.filter(s => [s.maklumatDiri.nama, s.maklumatDiri.noMaktab].join(' ').toUpperCase().includes(q)).slice(0, 8);
+    if (!m.length) return '<div class="hint" style="margin:8px 0">Tiada pelajar aktif sepadan dengan "' + esc(q) + '".</div>';
+    return '<div class="table-scroll" style="margin-bottom:12px"><table><tr><th>Pelajar sepadan</th><th>Tingkatan</th><th>No. Maktab</th><th class="num">Jumlah Tunggakan</th><th></th></tr>' +
+      m.map(s => `<tr><td>${esc(s.maklumatDiri.nama)}</td><td>${esc(s.aktif ? 'T' + s.tab.slice(1) : s.tabLabel)}</td><td>${esc(s.maklumatDiri.noMaktab)}</td><td class="num"><b>${RM(tgk(s))}</b></td>
+        <td><button class="btn btn-gold btn-sm" data-k="${esc(keyOf(s))}" onclick="openPay(this.dataset.k)">💳 Rekod Bayaran</button></td></tr>`).join('') + '</table></div>';
   }
   function updateLejarInfo() {
     const jml = lejarRows.filter(r => r.status === 'AKTIF').reduce((a, r) => a + r.jumlah, 0);
@@ -759,7 +797,7 @@
       kelas:$('a_kelas').value, guru:$('a_guru').value, tarikhDaftar:$('a_tarikh').value, bantuan:$('a_bantuan').value, kategori:$('a_kategori').value,
       kadar:$('a_kadar').value, yuranDaftar:$('a_yuran').value, alamat:$('a_alamat').value, telefon:$('a_telefon').value };
     gs('tambahPelajar', cToken, o).then(res => {
-      if (res.success) { msgIn('addMsg', res); ['a_nama','a_kp','a_maktab','a_akaun','a_kelas','a_guru','a_tarikh','a_bantuan','a_kategori','a_kadar','a_alamat','a_telefon'].forEach(i => $(i).value = ''); loadAllStudents(); }
+      if (res.success) { msgIn('addMsg', res); ['a_nama','a_kp','a_maktab','a_akaun','a_kelas','a_guru','a_tarikh','a_bantuan','a_kategori','a_alamat','a_telefon'].forEach(i => $(i).value = ''); loadAllStudents(); }
       else showMsg('addMsg', res.message + (res.ralat ? ' — ' + res.ralat.map(r => r.mesej).join('; ') : ''), 'error');
     }).catch(err => { if (!onSessionError(err)) showMsg('addMsg','Ralat: '+err.message,'error'); });
   }
@@ -819,12 +857,11 @@
   function loadTetapan() {
     gs('getTetapan', cToken).then(t => {
       $('tTahun').textContent = t.tahun; $('t_bulan').value = t.bulan; $('t_mula').value = t.mula;
-      ['F1','F2','F3','F4','F5'].forEach(k => $('t_'+k).value = t.kadar[k]);
+      $('t_pilihan').value = (t.pilihanKadar || []).join(', '); $('t_yuran').value = t.yuranPendaftaran;
     }).catch(err => { if (!onSessionError(err)) showMsg('tetMsg', err.message, 'error'); });
   }
   function simpanTetapanUI() {
-    const kadar = {}; ['F1','F2','F3','F4','F5'].forEach(k => kadar[k] = $('t_'+k).value);
-    gs('simpanTetapan', cToken, { bulan:$('t_bulan').value, mula:$('t_mula').value, kadar }).then(res => msgIn('tetMsg', res))
+    gs('simpanTetapan', cToken, { bulan:$('t_bulan').value, mula:$('t_mula').value, pilihanKadar:$('t_pilihan').value, yuranPendaftaran:$('t_yuran').value }).then(res => { msgIn('tetMsg', res); if (res.success) muatPilihanKadar(); })
       .catch(err => { if (!onSessionError(err)) showMsg('tetMsg','Ralat: '+err.message,'error'); });
   }
   function loadUsers() {

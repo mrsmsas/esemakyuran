@@ -8,7 +8,8 @@
  *   F5 (tahun T)  -> disalin sebagai tab arkib "F5 T" (nilai dibekukan)
  *   F4 -> F5,  F3 -> F4,  F2 -> F3,  F1 -> F2,  F1 dikosongkan untuk kemasukan baharu
  *   Tunggakan tahun T (slot tahun semasa) setiap pelajar dibekukan menjadi nilai tetap
- *   Tetapan: TAHUN_SEMASA = T+1;  kadar baharu dari Tetapan (KADAR_F2..F5)
+ *   Yuran pendaftaran tahun T+1 = Tetapan YURAN_PENDAFTARAN (dikenakan pada slot tahun baharu)
+ *   Tetapan: TAHUN_SEMASA = T+1;  kadar setiap pelajar DIKEKALKAN (staf tukar melalui dropdown kadar)
  ************************************************************/
 
 function pratonton_() {
@@ -21,7 +22,7 @@ function pratonton_() {
   if (names.indexOf(arkib) > -1) ralat('Tab arkib "' + arkib + '" sudah wujud. Naik tingkatan tahun ' + tahun + ' mungkin sudah dijalankan.');
   ACTIVE_TABS.forEach(t => { if (names.indexOf(t) < 0) ralat('Tab ' + t + ' tiada.'); });
   [SHEET_TETAPAN, SHEET_LEJAR].forEach(t => { if (names.indexOf(t) < 0) ralat('Tab "' + t + '" tiada. Jalankan Sediakan Sistem dahulu.'); });
-  ['F2', 'F3', 'F4', 'F5'].forEach(t => { if (getSetting_('KADAR_' + t, '') === '') ralat('Kadar caruman ' + t + ' bagi ' + baru + ' belum ditetapkan (Tetapan).'); });
+  amaran('Kadar caruman setiap pelajar dibawa ke ' + baru + ' tanpa perubahan. Staf perlu memilih kadar ' + baru + ' bagi setiap pelajar (dropdown Kadar) selepas naik tingkatan.');
 
   const ringkasan = [];
   let negatif = 0, beza = 0;
@@ -45,7 +46,9 @@ function pratonton_() {
   if (negatif) amaran(negatif + ' pelajar mempunyai lebihan bayaran (baki negatif). Lebihan TIDAK dibawa ke tahun depan; semak secara manual.');
   amaran('Cetak KAD REKOD BAYARAN tahun ' + tahun + ' (salinan fail) SEBELUM meneruskan. Gambar kewangan tahun ini turut disimpan dalam tab "Rekod Tahunan" supaya kad tahun lepas boleh dicetak semula.');
   amaran('Semua tunggakan (semua tahun) digabung menjadi SATU jumlah pada lajur tahun ' + tahun + '; lajur tahun lama dikosongkan. Pecahan asal disimpan dalam tab "Rekod Tahunan". Sistem seterusnya hanya membaca jumlah ini.');
-  amaran('Kadar caruman pelajar akan ditetapkan semula mengikut Tetapan. Kadar khas individu (jika ada) perlu dilaras semula.');
+  const yr = yuranPendaftaran_();
+  amaran(yr > 0 ? 'Yuran pendaftaran ' + baru + ' sebanyak RM' + yr.toFixed(2) + ' (Tetapan) akan dikenakan kepada setiap pelajar F2–F5 ' + baru + '.'
+              : 'Yuran pendaftaran dalam Tetapan ialah RM0: TIADA yuran pendaftaran ' + baru + ' akan dikenakan. Isi jumlahnya di Tetapan dahulu jika perlu.');
   amaran('Kelas dan guru homeroom tidak berubah secara automatik. Kemas kini melalui "Kelas pukal" selepas ini.');
   return { success:true, tahun, tahunBaru:baru, arkib, ringkasan, isu, boleh:isu.filter(x => x.tahap === 'RALAT').length === 0 };
 }
@@ -65,7 +68,9 @@ function anjakTahunPengepala_(v) {
   return v.map((x, i) => (i >= COL.KADAR - 1 && typeof x === 'string') ? x.replace(/\b(20\d{2})\b/g, (m) => String(parseInt(m, 10) + 1)) : x);
 }
 
-function jalankanNaikTingkatan(token, sahkan) {
+// Dibalut: penapis (filter) dibuang sementara supaya tulisan ke F1–F5 tidak hilang (lihat tanpaPenapis_)
+function jalankanNaikTingkatan() { const a = arguments; return tanpaPenapis_(() => jalankanNaikTingkatanAsal_.apply(null, a)); }
+function jalankanNaikTingkatanAsal_(token, sahkan) {
   const sess = requireRole_(token, [ROLE_ADMIN]);
   const p = pratonton_();
   if (String(sahkan || '').trim() !== 'NAIK ' + p.tahunBaru) return fail_('Pengesahan tidak sepadan. Taip: NAIK ' + p.tahunBaru);
@@ -92,7 +97,7 @@ function jalankanNaikTingkatan(token, sahkan) {
     // 2b. Simpan gambar kewangan hujung tahun (untuk cetak semula kad rekod tahun lepas)
     let snap = ss.getSheetByName(SHEET_REKOD_TAHUNAN);
     if (!snap) { snap = ss.insertSheet(SHEET_REKOD_TAHUNAN); snap.appendRow(['Tahun', 'No. Maktab', 'Nama', 'Tab', 'Kadar', 'Bulan', 'Bulan Mula', 'Patut (W)', 'Bayaran (X)', 'Tunggakan akhir (slot)', 'Pecahan caruman (sebelum gabung)', 'Pecahan pendaftaran (sebelum gabung)']); }
-    const mulaB = bulanMula_(), bulanB = bulanCaruman_();
+    const mulaB = bulanMula_(), bulanB = bulanCaruman_(), yuranBaru = yuranPendaftaran_();
     ACTIVE_TABS.forEach(t => data[t].forEach(r => snap.appendRow([tahun, r[COL.NO_MAKTAB - 1], r[COL.NAMA - 1], t, n(r[COL.KADAR - 1]), bulanB, mulaB, n(r[COL.JML_CARUMAN_PATUT - 1]), n(r[COL.BAYARAN_SEMASA - 1]), n(r[TCR[ACTIVE_TABS.indexOf(t)] - 1]),
       pecahan_(r, TCR, ACTIVE_TABS.indexOf(t), t), pecahan_(r, TYR, ACTIVE_TABS.indexOf(t), t)])));
 
@@ -107,15 +112,13 @@ function jalankanNaikTingkatan(token, sahkan) {
     const moved = { F1: [] };
     for (let j = 1; j <= 4; j++) {
       const from = 'F' + j, to = 'F' + (j + 1);
-      const kadarBaru = n(getSetting_('KADAR_' + to, 0));
       moved[to] = data[from].map(r => {
         const o = r.slice();
         // GABUNG: semua tunggakan (semua tahun, termasuk tahun semasa) menjadi SATU jumlah pada slot tahun T; slot lain dikosongkan
         const jmlCar = TCR.reduce((a, c) => a + Math.max(0, n(r[c - 1])), 0), jmlYur = TYR.reduce((a, c) => a + Math.max(0, n(r[c - 1])), 0);
         TCR.forEach((c, k) => { o[c - 1] = (k === j - 1) ? rnd2_(jmlCar) : 0; });
-        TYR.forEach((c, k) => { o[c - 1] = (k === j - 1) ? rnd2_(jmlYur) : 0; });
+        TYR.forEach((c, k) => { o[c - 1] = (k === j - 1) ? rnd2_(jmlYur) : (k === j ? yuranBaru : 0); });   // slot tahun baharu = yuran pendaftaran tetap
         o[COL.TINGKATAN_COL - 1] = j + 1;
-        o[COL.KADAR - 1] = kadarBaru;
         return o;
       });
     }
@@ -123,8 +126,10 @@ function jalankanNaikTingkatan(token, sahkan) {
     // 5. Tulis semula tab aktif
     ACTIVE_TABS.forEach(t => {
       const sh = ss.getSheetByName(t);
-      const last = sh.getLastRow();
-      if (last >= 2) sh.getRange(2, 1, last - 1, LAST_COL).clearContent();
+      // Hanya blok pelajar dikosongkan; baris jumlah/petunjuk di bawah blok dikekalkan
+      const lama = akhirBlok_(sh.getDataRange().getValues()) - 1, baruN = moved[t].length;
+      if (baruN > lama && sh.getLastRow() > lama + 1) sh.insertRowsAfter(lama + 1, baruN - lama);
+      if (lama >= 1) sh.getRange(2, 1, lama, LAST_COL).clearContent();
       sh.getRange(1, 1, 1, LAST_COL).setValues([anjakTahunPengepala_(sh.getRange(1, 1, 1, LAST_COL).getValues()[0])]);
       const rows = moved[t];
       if (!rows.length) return;

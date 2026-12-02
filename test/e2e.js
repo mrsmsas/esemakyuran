@@ -51,7 +51,7 @@ async function step(n, fn) { try { await fn(); ok(n); } catch (e) { ko(n, e); } 
   let p = await newPage();
   await step('Senarai tingkatan dimuat dinamik (F1–F5)', async () => { await p.waitForFunction(() => document.querySelectorAll('#tingkatanSelect option').length === 6); });
   await step('Log masuk ibu bapa: maklumat & jadual tunggakan mengikut tahun pengepala', async () => {
-    await p.selectOption('#tingkatanSelect', 'F5'); await p.fill('#idInput', 'M0502'); await p.click('#parentLoginForm button');
+    await p.selectOption('#tingkatanSelect', 'F5'); await p.fill('#idInput', 'M0502'); await p.fill('#kpInput', '100000-00-0002'); await p.click('#parentLoginForm button');
     await p.waitForSelector('#parentDashboard:not(.hidden)');
     const t = await p.textContent('#parentDashboard');
     assert.ok(t.includes('BAKAR BIN ALI') && t.includes('2022') && t.includes('2026') && t.includes('RM 880.00') && t.includes('RM 120.00'));
@@ -59,8 +59,11 @@ async function step(n, fn) { try { await fn(); ok(n); } catch (e) { ko(n, e); } 
   await step('Ibu bapa muat turun notis PDF', async () => { await p.click('text=Jana Notis PDF'); await p.waitForFunction(() => window.__dl.length === 1); });
   await step('Maklumat salah ditolak dengan mesej', async () => {
     await p.reload(); await p.waitForFunction(() => document.querySelectorAll('#tingkatanSelect option').length === 6);
-    await p.selectOption('#tingkatanSelect', 'F5'); await p.fill('#idInput', 'XXXX'); await p.click('#parentLoginForm button');
-    await p.waitForSelector('#loginMsg.error'); assert.ok((await p.textContent('#loginMsg')).includes('tidak dijumpai'));
+    await p.selectOption('#tingkatanSelect', 'F5'); await p.fill('#idInput', 'M0502'); await p.click('#parentLoginForm button');
+    await p.waitForSelector('#loginMsg.error'); assert.ok((await p.textContent('#loginMsg')).includes('No. Kad Pengenalan'), 'KP wajib');
+    await p.fill('#kpInput', '999999999999'); await p.click('#parentLoginForm button');
+    await p.waitForFunction(() => /tidak sepadan/.test(document.getElementById('loginMsg').textContent));
+    assert.strictEqual(await p.$eval('#kpInput', e => e.type), 'password');
   });
   await p.close();
 
@@ -118,6 +121,16 @@ async function step(n, fn) { try { await fn(); ok(n); } catch (e) { ko(n, e); } 
     await p.selectOption('#lejarStatus', 'BATAL'); await p.waitForFunction(() => document.querySelectorAll('#lejarWrap .badge-owe').length === 2);
     await p.selectOption('#lejarJenis', 'YURAN'); await p.waitForFunction(() => /Tiada rekod/.test(document.getElementById('lejarWrap').textContent));
     await p.selectOption('#lejarJenis', ''); await p.selectOption('#lejarStatus', 'AKTIF'); await p.click('.navtab[data-v=senarai]');
+  });
+  await step('Lejar: cari pelajar yang belum ada bayaran -> butang Rekod Bayaran -> bayaran terus muncul dalam Lejar', async () => {
+    await p.click('.navtab[data-v=lejar]'); await p.fill('#lejarQ', 'M0402');
+    await p.waitForFunction(() => /Tiada bayaran direkod lagi/.test(document.getElementById('lejarWrap').textContent));
+    assert.ok((await p.textContent('#lejarWrap')).includes('MISMATCH BIN X'));
+    await p.click('#lejarWrap >> text=Rekod Bayaran'); await p.waitForSelector('#paymentModal.show');
+    await p.fill('#jumlahBayaran', '50'); await p.fill('#noResit', 'R402'); await p.click('#btnPay');
+    await p.waitForFunction(() => !document.getElementById('paymentModal').classList.contains('show'));
+    await p.waitForFunction(() => document.getElementById('lejarWrap').textContent.includes('R402'));
+    await p.fill('#lejarQ', ''); await p.click('.navtab[data-v=senarai]');
   });
   await step('Yuran pendaftaran dibayar dari modal (senarai tempoh menunjukkan baki)', async () => {
     await p.fill('#searchInput', 'M0401'); await p.click('#tableWrap >> text=Rekod'); await p.selectOption('#jenisBayaran', 'TGR_YURAN');
@@ -182,11 +195,20 @@ async function step(n, fn) { try { await fn(); ok(n); } catch (e) { ko(n, e); } 
     assert.ok((await p.textContent('#tableWrap')).includes('2 BERLIAN')); assert.ok((await p.$$eval('#kelasFilter option', o => o.map(x => x.value))).includes('2 BERLIAN'));
     await p.fill('#searchInput', '');
   });
-  await step('Tetapan: simpan kadar tahun semasa & tahun hadapan', async () => {
+  await step('Tetapan: senarai pilihan kadar (dari data sedia ada) boleh ditambah', async () => {
     await p.click('.navtab[data-v=tetapan]'); await p.waitForFunction(() => document.getElementById('t_bulan').value === '11');
-    for (const [k, v] of Object.entries({ F1: 70, F2: 75, F3: 85, F4: 90, F5: 100 })) await p.fill('#t_' + k, String(v));
+    assert.strictEqual(await p.inputValue('#t_pilihan'), '60, 80, 100');
+    await p.fill('#t_pilihan', '60, 70, 80, 100');
     await p.click('text=Simpan Tetapan'); await p.waitForSelector('#tetMsg.success');
-    assert.strictEqual(env.ss.getSheetByName('Tetapan').cell(7, 2), 100);
+    assert.strictEqual(JSON.stringify(env.call('getPilihanKadar', env.call('loginAdmin', 'admin1', PW).token)), '[60,70,80,100]');
+    await p.waitForFunction(() => [...document.querySelectorAll('#a_kadar option')].some(o => o.value === '70'));
+  });
+  await step('Tetapan: yuran pendaftaran tetap boleh disimpan', async () => {
+    assert.strictEqual(await p.inputValue('#t_yuran'), '0');
+    await p.fill('#t_yuran', '120'); await p.click('text=Simpan Tetapan'); await p.waitForSelector('#tetMsg.success');
+    assert.strictEqual(env.call('getTetapan', env.call('loginAdmin', 'admin1', PW).token).yuranPendaftaran, 120);
+    await p.fill('#t_yuran', '0'); await p.click('text=Simpan Tetapan'); await p.waitForSelector('#tetMsg.success');
+    assert.strictEqual(env.call('getTetapan', env.call('loginAdmin', 'admin1', PW).token).yuranPendaftaran, 0);
   });
   await step('Pengguna: senarai, tambah Kerani baharu, log masuk berjaya', async () => {
     await p.waitForSelector('#userWrap table'); assert.ok((await p.$$eval('#userWrap tr', r => r.length - 1)) >= 4);
@@ -200,8 +222,8 @@ async function step(n, fn) { try { await fn(); ok(n); } catch (e) { ko(n, e); } 
     await p.waitForSelector('#impResult table'); const t = await p.textContent('#impResult');
     assert.ok(t.includes('12 digit') && t.includes('sudah wujud')); assert.ok(await p.$eval('#btnImport', b => b.disabled));
   });
-  await step('Import sah (tampal dari Excel, pemisah tab): berjaya & pelajar baharu muncul dengan kadar Tetapan', async () => {
-    const tsv = 'NAMA\tNO. KP\tNO. MAKTAB\tNO. AKAUN\tTINGKATAN\tKELAS\tGURU HOMEROOM\tYURAN PENDAFTARAN\nBudi Baru\t200101010101\tAK270001\t111\t1\t1 NILAM\tcikgu x\t100\nSiti Baru\t200101010102\tAK270002\t222\t1\t1 NILAM\tcikgu x\t100\n';
+  await step('Import sah (tampal dari Excel, pemisah tab): berjaya & pelajar baharu muncul dengan kadar dipilih', async () => {
+    const tsv = 'NAMA\tNO. KP\tNO. MAKTAB\tNO. AKAUN\tTINGKATAN\tKELAS\tGURU HOMEROOM\tKADAR CARUMAN SEBULAN\tYURAN PENDAFTARAN\nBudi Baru\t200101010101\tAK270001\t111\t1\t1 NILAM\tcikgu x\t70\t100\nSiti Baru\t200101010102\tAK270002\t222\t1\t1 NILAM\tcikgu x\t70\t100\n';
     await p.fill('#impText', tsv); await p.click('#view-pelajar button:has-text("Semak")'); await p.waitForFunction(() => !document.getElementById('btnImport').disabled);
     await p.click('#btnImport'); await p.waitForFunction(() => document.getElementById('impResult').textContent.includes('berjaya diimport'));
     assert.strictEqual(env.ss.getSheetByName('F1').getLastRow(), 4);
@@ -228,8 +250,12 @@ async function step(n, fn) { try { await fn(); ok(n); } catch (e) { ko(n, e); } 
     await p.click('#btnPay'); await p.waitForFunction(() => !document.getElementById('paymentModal').classList.contains('show'));
     assert.strictEqual(env.ss.getSheetByName('F5 2026').cell(3, 20), 0); assert.strictEqual(env.ss.getSheetByName('F5 2026').cell(3, 22), 870);   // 20 (2024) habis dahulu, 10 ke tahun 2026
   });
-  await step('Selepas naik tingkatan: pelajar F4 lama kini F5 dengan tunggakan 2026 beku + 2027 baharu', async () => {
+  await step('Selepas naik tingkatan: staf pilih kadar 2027 melalui dropdown; tunggakan 2026 beku + 2027 baharu', async () => {
     await p.selectOption('#tingkatanFilter', 'F5'); await p.fill('#searchInput', 'M0401'); await p.waitForFunction(() => document.getElementById('tableWrap').textContent.includes('CHE'));
+    assert.strictEqual(await p.$eval('#tableWrap select.sel-kadar', e => e.value), '80', 'kadar dibawa');
+    await p.selectOption('#tableWrap select.sel-kadar', '100');
+    await p.waitForFunction(() => document.getElementById('tableWrap').textContent.includes('1,100.00'));
+    assert.strictEqual(env.ss.getSheetByName('F5').cell(2, 11), 100);
     const t = await p.textContent('#tableWrap'); assert.ok(t.includes('RM 1,100.00'), t);     // baki 2027 = 100 x 11
     assert.ok(t.includes('RM 1,980.00'));                                                    // 880 (2026) + 1100 (2027)
   });

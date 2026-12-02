@@ -12,6 +12,8 @@ function fmtTarikh(v) {
   catch (e) { return String(v); }
 }
 function normMaktab_(v) { return String(v == null ? '' : v).trim().toUpperCase(); }
+// No. KP: digit sahaja; 11 digit (sifar hadapan hilang kerana sel nombor, cth. lahir 2009) dipulihkan kepada 12
+function normKp_(v) { const d = String(v == null ? '' : v).replace(/\D/g, ''); return d.length === 11 ? '0' + d : d; }
 function fail_(msg, extra) { return Object.assign({ success:false, message:msg }, extra || {}); }
 
 // ---------- Tab ----------
@@ -50,15 +52,61 @@ function setSetting_(key, value) {
   for (let i = 0; i < v.length; i++) if (String(v[i][0]).trim() === key) { sh.getRange(i + 1, 2).setValue(value); return; }
   sh.appendRow([key, value]);
 }
+// Senarai pilihan kadar caruman sebulan (Tetapan PILIHAN_KADAR, cth. "80,100"); staf pilih kadar setiap pelajar daripada senarai ini
+function parsePilihanKadar_(v) {
+  const a = (Array.isArray(v) ? v : String(v == null ? '' : v).split(/[,;\s]+/)).map(x => String(x).trim()).filter(x => x !== '');
+  const out = [];
+  a.forEach(x => { const f = Number(x); if (!isFinite(f) || f < 0) throw new Error('Pilihan kadar tidak sah: ' + x); const r = rnd2_(f); if (out.indexOf(r) < 0) out.push(r); });
+  return out.sort((x, y) => x - y);
+}
+function pilihanKadar_() { try { return parsePilihanKadar_(getSetting_('PILIHAN_KADAR', '')); } catch (e) { return []; } }
+// Pulang kadar (nombor) atau lontar ralat jika tiada dalam senarai pilihan
+function semakKadar_(v) {
+  if (v === '' || v == null) throw new Error('Kadar caruman belum dipilih');
+  const k = rnd2_(v), senarai = pilihanKadar_();
+  if (!(Number(v) >= 0) || isNaN(Number(v))) throw new Error('Kadar caruman tidak sah');
+  if (!senarai.length) throw new Error('Senarai pilihan kadar belum diisi di Tetapan');
+  if (senarai.indexOf(k) < 0) throw new Error('Kadar RM' + k.toFixed(2) + ' tiada dalam senarai pilihan (Tetapan)');
+  return k;
+}
+// Yuran pendaftaran tetap setahun (Tetapan YURAN_PENDAFTARAN): dikenakan semasa naik tingkatan & import pelajar baharu
+function yuranPendaftaran_() { const v = rnd2_(n(getSetting_('YURAN_PENDAFTARAN', 0))); return v > 0 ? v : 0; }
 function bulanMula_() { const m = parseInt(getSetting_('BULAN_MULA', 1), 10); return (m >= 1 && m <= 12) ? m : 1; }
 function tahunSemasa_() { return parseInt(getSetting_('TAHUN_SEMASA', new Date().getFullYear()), 10); }
 function bulanCaruman_() { return n(getSetting_('BULAN_CARUMAN', 11)); }
 
+// ---------- Penapis (filter) pada tab pelajar ----------
+// Google Sheets TIDAK menulis ke baris yang disembunyikan oleh penapis (filter). Sheet sebenar ada penapis
+// pada lajur NAMA yang menyembunyikan hampir semua pelajar, jadi semua tulisan ke F1–F5 hilang senyap.
+// Penyelesaian: buang kriteria penapis sementara, jalankan kerja, kemudian pulihkan kriteria asal.
+function tanpaPenapis_(fn) {
+  const simpan = [];
+  try {
+    listTabs_().forEach(t => {
+      const sh = ss_().getSheetByName(t), fl = sh && sh.getFilter();
+      if (!fl) return;
+      const c0 = fl.getRange().getColumn(), nc = fl.getRange().getNumColumns(), k = [];
+      for (let c = c0; c < c0 + nc; c++) { const cr = fl.getColumnFilterCriteria(c); if (cr) { k.push([c, cr]); fl.removeColumnFilterCriteria(c); } }
+      if (k.length) simpan.push([fl, k]);
+    });
+    return fn();
+  } finally {
+    simpan.forEach(([fl, k]) => k.forEach(([c, cr]) => { try { fl.setColumnFilterCriteria(c, cr); } catch (e) { /* kekalkan tanpa penapis jika gagal */ } }));
+  }
+}
+
 // ---------- Baca tab / cari pelajar ----------
+// Blok pelajar = baris 2 hingga sebelum baris pertama yang NAMA kosong.
+// Apa-apa di bawah (cth. "JUMLAH PELAJAR T5 = 138", petunjuk warna) bukan pelajar dan tidak disentuh.
+function akhirBlok_(values) {
+  for (let i = 1; i < values.length; i++) { const x = values[i][COL.NAMA - 1]; if (x === '' || x == null) return i; }
+  return values.length;
+}
 function readTab_(tab) {
   const sheet = ss_().getSheetByName(tab);
   if (!sheet) return null;
-  const values = sheet.getDataRange().getValues();
+  const all = sheet.getDataRange().getValues();
+  const values = all.slice(0, akhirBlok_(all));
   return { tab, sheet, values, headers: (values[0] || []).slice(0, LAST_COL) };
 }
 
