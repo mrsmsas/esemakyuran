@@ -564,5 +564,75 @@ console.log('\n[Kad rekod bayaran]');
   });
 }
 
+console.log('\n[Muat naik transaksi (fail eksport bayaran)]');
+{
+  const env = build(); env.call('sediakanSistem');
+  const ad = login(env, 'admin1'), kr = login(env, 'kerani1');
+  const kad = (m, tab, a, b) => J(env.call('getKadRekod', ad, [{ tab, noMaktab: m }], a, b).kad[0]);
+  const fail2026 = [
+    { ref: 'T1', masa: '5/01/2026 9:00:00 PG', kod: 178, jenis: 'Wang Caruman', ic: 100000000005, ting: '3', nilai: 100, nominal: 100, nama: 'DAUD BIN OMAR' },
+    { ref: 'T2', masa: '5/02/2026 3:00:00 PTG', kod: 178, jenis: 'Wang Caruman', ic: 100000000005, ting: '2', nilai: 100, nominal: 100, nama: 'DAUD BIN OMAR' },
+    { ref: 'T1', masa: '5/01/2026 9:00:00 PG', kod: 178, jenis: 'Wang Caruman', ic: 100000000005, ting: '3', nilai: 100, nama: 'DAUD BIN OMAR' },
+    { ref: 'T3', masa: '10/03/2026 10:00:00 PG', kod: 178, jenis: 'Wang Caruman', ic: 100000009999, ting: '3', nilai: 50, nama: 'DAUD BIN OMA' },
+    { ref: 'T4', masa: '10/03/2026 10:00:00 PG', kod: 178, jenis: 'Wang Caruman', ic: 999999999999, ting: '3', nilai: 70, nama: 'ZULKIFLI BIN ZZZ' },
+    { ref: 'T5', masa: '10/03/2026 10:00:00 PG', kod: 178, jenis: 'Yuran Asrama', ic: 100000000005, ting: '3', nilai: 70, nama: 'DAUD BIN OMAR' },
+    { ref: 'T6', masa: '1/01/2030 10:00:00 PG', kod: 178, jenis: 'Wang Caruman', ic: 100000000005, ting: '3', nilai: 70, nama: 'DAUD BIN OMAR' },
+    { ref: 'T7', masa: '1/04/2026 10:00:00 PG', kod: 999, jenis: 'Wang Caruman', ic: 100000000005, ting: '3', nilai: 70, nama: 'DAUD BIN OMAR' }
+  ];
+  test('Masa transaksi: PG/PTG ditukar betul (12 PG = tengah malam, 12 PTG = tengah hari)', () => {
+    const p = v => env.call('parseMasaTransaksi_', v);
+    assert.strictEqual(p('12/03/2026 12:05:00 PG').getHours(), 0); assert.strictEqual(p('1/01/2026 12:30:00 PTG').getHours(), 12);
+    assert.strictEqual(p('1/01/2026 3:30:00 PTG').getHours(), 15); assert.strictEqual(p('31/02/2026 1:00:00 PG'), null); assert.strictEqual(p('abc'), null);
+  });
+  test('Pratonton: padan IC (semua tab), amaran tingkatan lain, pendua dalam fail, pilih ikut nama, tolak; TIADA apa ditulis', () => {
+    const r = env.call('semakMuatNaik', kr, 'SEJARAH', fail2026); assert.ok(r.success, r.message);
+    const st = r.baris.map(x => x.status);
+    assert.deepStrictEqual(J(st), ['PADAN', 'PADAN', 'PENDUA', 'PILIH', 'TOLAK', 'TOLAK', 'TOLAK', 'TOLAK']);
+    assert.ok(/Tingkatan 2/.test(r.baris[1].amaran)); assert.strictEqual(r.baris[3].calon[0].kunci, 'F3|M0301');
+    assert.ok(/Kod Pusat/.test(r.baris[7].sebab) && /Wang Caruman/.test(r.baris[5].sebab) && /masa hadapan/.test(r.baris[6].sebab));
+    assert.strictEqual(env.ss.getSheetByName('Sejarah Bayaran'), null); assert.strictEqual(env.ss.getSheetByName('Muat Naik'), null);
+  });
+  test('Simpan SEJARAH: baris + pilihan staf disimpan; baki & lajur X TIDAK berubah', () => {
+    const r = env.call('simpanMuatNaik', kr, 'SEJARAH', fail2026, { 3: 'F3|M0301', 4: 'F3|PALSU' }, 'BAYARAN WC-T3.xlsx'); assert.ok(r.success, r.message);
+    assert.strictEqual(r.dimasukkan, 3); near(r.jumlah, 250); assert.strictEqual(r.ditolak, 4);
+    near(cell(env, 'F3', 'M0301', X), 1000); assert.strictEqual(env.ss.getSheetByName('Sejarah Bayaran').getLastRow(), 4);
+    assert.ok(env.ss.getSheetByName('Audit').getDataRange().getValues().some(a => a[2] === 'MUAT_NAIK'));
+  });
+  test('Kad 2026: transaksi sejarah dipapar ikut tarikh & no. rujukan; selebihnya tanpa tarikh', () => {
+    const t = kad('M0301', 'F3', 2026, 0).jadual[0];
+    assert.deepStrictEqual([t.rows[0].tarikh, t.rows[0].resit, t.rows[0].jumlah], ['05/01/2026', 'T1', 100]);
+    assert.deepStrictEqual([t.rows[1].tarikh, t.rows[1].resit], ['05/02/2026', 'T2']);
+    assert.deepStrictEqual([t.rows[2].resit, t.rows[2].jumlah], ['T3', 100]);
+    near(t.asasLama, 750); near(t.sejarah, 250); near(t.rows[10].tunggakan, 100);
+  });
+  test('Muat naik semula fail yang sama: semua dilangkau (pendua)', () => {
+    const r = env.call('simpanMuatNaik', kr, 'SEJARAH', fail2026, { 3: 'F3|M0301' }, 'ulang'); assert.ok(r.success);
+    assert.strictEqual(r.dimasukkan, 0); assert.strictEqual(env.ss.getSheetByName('Sejarah Bayaran').getLastRow(), 4);
+  });
+  test('Batal muat naik: Admin sahaja, sebab wajib; kad kembali tanpa tarikh; boleh dimuat naik semula', () => {
+    const id = J(env.call('senaraiMuatNaik', kr))[0].id;
+    assert.throws(() => env.call('batalMuatNaik', kr, id, 'x'), /kebenaran/);
+    assert.ok(!env.call('batalMuatNaik', ad, id, '').success);
+    assert.ok(env.call('batalMuatNaik', ad, id, 'fail salah').success);
+    assert.ok(!env.call('batalMuatNaik', ad, id, 'lagi').success);
+    const t = kad('M0301', 'F3', 2026, 0).jadual[0]; assert.strictEqual(t.rows[0].tarikh, ''); near(t.asasLama, 1000);
+    assert.strictEqual(env.call('simpanMuatNaik', kr, 'SEJARAH', fail2026, {}, 'semula').dimasukkan, 2);
+  });
+  test('Mod LEJAR: tunggakan lama dahulu, X & baki dikira; tahun lain ditolak; no. rujukan = no. resit', () => {
+    const rows = [{ ref: 'L1', masa: '20/11/2026 10:00:00 PG', ic: '100000000002', nilai: 200, nama: 'BAKAR BIN ALI', ting: 5 },
+                  { ref: 'L2', masa: '20/11/2025 10:00:00 PG', ic: '100000000002', nilai: 50, nama: 'BAKAR BIN ALI', ting: 5 }];
+    const r = env.call('simpanMuatNaik', kr, 'LEJAR', rows, {}, 'BAYARAN WC-T5.xlsx'); assert.ok(r.success, r.message);
+    assert.strictEqual(r.dimasukkan, 1); assert.ok(/bukan tahun semasa/.test(r.baris.find(x => x.ref === 'L2').sebab));
+    near(cell(env, 'F5', 'M0502', TCR[2]), 0); near(cell(env, 'F5', 'M0502', X), 80); near(cell(env, 'F5', 'M0502', Z), 800);
+    const l = J(env.call('getLejar', kr, { noMaktab: 'M0502' })); assert.strictEqual(l.length, 1); assert.deepStrictEqual([l[0].noResit, l[0].tunggakanLama, l[0].semasa], ['L1', 120, 80]);
+    assert.strictEqual(env.call('semakMuatNaik', kr, 'SEJARAH', rows).baris[0].status, 'PENDUA', 'pendua merentas Lejar & Sejarah');
+  });
+  test('Batal muat naik LEJAR: tunggakan lama dipulihkan, X kembali', () => {
+    const id = J(env.call('senaraiMuatNaik', ad)).find(m => m.mod === 'LEJAR').id;
+    assert.ok(env.call('batalMuatNaik', ad, id, 'ujian').success);
+    near(cell(env, 'F5', 'M0502', TCR[2]), 120); near(cell(env, 'F5', 'M0502', X), 0);
+  });
+}
+
 console.log('\n' + pass + ' lulus, ' + failN + ' gagal\n');
 process.exit(failN ? 1 : 0);

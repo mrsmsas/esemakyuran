@@ -41,6 +41,7 @@ async function step(n, fn) { try { await fn(); ok(n); } catch (e) { ko(n, e); } 
     return p;
   }
   const rows = p => p.$$eval('#tableWrap tr', r => r.length - 1);
+  const find = (env, tab, m) => { const v = env.ss.getSheetByName(tab).getDataRange().getValues(); for (let i = 1; i < v.length; i++) if (v[i][3] === m) return i + 1; return -1; };
   const loginStaff = async (p, u) => {
     await p.click('#tabAdmin'); await p.fill('#adminUser', u); await p.fill('#adminPass', PW); await p.click('#adminLoginForm button');
     await p.waitForSelector('#adminDashboard:not(.hidden)'); await p.waitForSelector('#tableWrap table');
@@ -228,6 +229,23 @@ async function step(n, fn) { try { await fn(); ok(n); } catch (e) { ko(n, e); } 
     await p.click('#btnImport'); await p.waitForFunction(() => document.getElementById('impResult').textContent.includes('berjaya diimport'));
     assert.strictEqual(env.ss.getSheetByName('F1').getLastRow(), 4);
     assert.strictEqual(env.ss.getSheetByName('F1').cell(3, 11), 70); assert.strictEqual(env.ss.getSheetByName('F1').cell(3, Z), 770);
+  });
+  await step('Muat naik transaksi: mod wajib dipilih; pratonton padan/pilih/tolak; pilih pelajar; simpan SEJARAH; baki tidak berubah', async () => {
+    await p.click('.navtab[data-v=lejar]'); await p.waitForSelector('#mnSejarah');
+    const csv = 'No Rujukan Transaksi,Masa Transaksi,Kod Pusat,Jenis Bayaran,No IC Pelajar,Tingkatan Pelajar,Kategori Pelajar,Nilai Bayaran (RM),Nama Pelajar,MRSM,Nilai Nominal Wang Caruman (RM)\n' +
+      'E1,5/01/2026 9:00:00 PG,178,Wang Caruman,100000000005,3,,100,DAUD BIN OMAR,MRSM SAS,100\nE2,6/01/2026 9:00:00 PG,178,Wang Caruman,100000009999,3,,50,DAUD BIN OMA,MRSM SAS,50\nE3,7/01/2026 9:00:00 PG,178,Wang Caruman,999999999999,3,,70,ZULKIFLI ZZZ,MRSM SAS,70\n';
+    await p.setInputFiles('#mnFail', { name: 'BAYARAN WC-T3.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+    await p.click('#btnMnSemak'); await p.waitForFunction(() => /pilih jenis/.test(document.getElementById('mnResult').textContent));
+    await p.check('input[name=mnMod][value=SEJARAH]'); await p.click('#btnMnSemak');
+    await p.waitForSelector('#mnResult .mnPilih'); const t = await p.textContent('#mnResult');
+    const tt = t.replace(/\s+/g, ' '); assert.ok(tt.includes('3 transaksi dibaca') && tt.includes('1 padan') && tt.includes('1 perlu pilih') && tt.includes('1 ditolak'), tt);
+    assert.ok(t.includes('tidak dijumpai'));
+    await p.selectOption('#mnResult .mnPilih', 'F3|M0301'); await p.click('#btnMnSimpan');
+    await p.waitForFunction(() => /dimasukkan sebagai sejarah/.test(document.getElementById('mnResult').textContent));
+    await p.waitForSelector('#mnSejarah table'); assert.ok((await p.textContent('#mnSejarah')).includes('Sejarah'));
+    assert.strictEqual(env.ss.getSheetByName('Sejarah Bayaran').getLastRow(), 3);
+    const r = find(env, 'F3', 'M0301'); assert.strictEqual(env.ss.getSheetByName('F3').cell(r, X), 1000);
+    await p.click('text=Senarai Masalah (CSV)'); await p.waitForFunction(() => window.__dl.includes('muat_naik_masalah.csv'));
   });
   await step('Naik tingkatan: semakan dipaparkan, butang dikunci sehingga teks pengesahan betul', async () => {
     await p.click('.navtab[data-v=naik]'); await p.click('text=1. Semak'); await p.waitForSelector('#naikPreview table');

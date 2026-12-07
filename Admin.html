@@ -106,6 +106,28 @@
         </div>
         <div id="lejarWrap"><div class="loader">Memuatkan...</div></div>
       </div>
+
+      <div class="card" id="mnCard">
+        <h2>Muat Naik Transaksi</h2>
+        <p class="hint">Muat naik fail eksport bayaran (contoh <b>BAYARAN WC-T1.xlsx</b>, atau .csv dengan tajuk lajur yang sama). Pelajar dipadankan melalui <b>No. IC</b> dalam semua tingkatan. Tiada apa disimpan sehingga anda tekan <b>Sahkan &amp; Simpan</b>. No. Rujukan Transaksi yang sudah dimasukkan akan dilangkau.</p>
+        <div class="filter-grid">
+          <div style="grid-column:span 2"><div class="field-label">Jenis muat naik</div>
+            <label style="display:block"><input type="radio" name="mnMod" value="LEJAR"> <b>Bayaran tahun semasa</b> — masuk Lejar dan mengurangkan baki (tunggakan lama dahulu)</label>
+            <label style="display:block"><input type="radio" name="mnMod" value="SEJARAH"> <b>Sejarah sahaja</b> — bayaran yang sudah termasuk dalam lajur Bayaran (cth. 2026); dipapar pada kad, baki tidak berubah</label></div>
+          <div><div class="field-label">Fail (.xlsx / .csv, boleh pilih beberapa)</div><input type="file" id="mnFail" accept=".xlsx,.xls,.csv,.txt" multiple onchange="mnReset()"></div>
+          <div style="align-self:end"><button class="btn btn-gold btn-sm" id="btnMnSemak" onclick="mnSemak()">Semak Fail</button></div>
+        </div>
+        <div id="mnResult"></div>
+        <div class="toolbar" id="mnAksi" style="display:none">
+          <div class="info" id="mnInfo"></div>
+          <div class="actions">
+            <button class="btn btn-outline btn-sm" style="color:var(--navy)" onclick="mnCsv()">⬇ Senarai Masalah (CSV)</button>
+            <button class="btn btn-primary btn-sm" id="btnMnSimpan" onclick="mnSimpan()">Sahkan &amp; Simpan</button>
+          </div>
+        </div>
+        <h3 style="margin-top:18px">Muat naik terdahulu</h3>
+        <div id="mnSejarah"><div class="loader">Memuatkan...</div></div>
+      </div>
     </section>
 
     <!-- ========== PELAJAR (Admin) ========== -->
@@ -388,7 +410,7 @@
   function nav(v) {
     document.querySelectorAll('#adminNav .navtab').forEach(b => b.classList.toggle('active', b.dataset.v === v));
     ['senarai','lejar','pelajar','naik','tetapan'].forEach(x => $('view-'+x).classList.toggle('hidden', x !== v));
-    if (v === 'lejar') loadLejar();
+    if (v === 'lejar') { loadLejar(); mnMuatSenarai(); }
     if (v === 'tetapan') { loadTetapan(); loadUsers(); }
   }
 
@@ -536,6 +558,7 @@
     let nota = [];
     if (t.tunggakanTahun !== '' && t.tunggakanTahun != null) nota.push('Jumlah tunggakan caruman tahun ini: <b>RM '+wang(t.tunggakanTahun)+'</b>');
     if (t.asasLama > 0) nota.push('Termasuk bayaran sebelum sistem eYuran: RM '+wang(t.asasLama)+' (tarikh/resit tiada dalam sistem)');
+    if (t.sejarahLebih > 0) nota.push('Transaksi sejarah RM '+wang(t.sejarahLebih)+' melebihi bayaran tahun ini dalam Sheet (mungkin bayaran tunggakan lama)');
     if (t.bawaanLebih > 0) nota.push('Bayaran tunggakan terdahulu: RM '+wang(t.bawaanLebih));
     if (t.lebihan > 0) nota.push('Lebihan bayaran: RM '+wang(t.lebihan));
     return `<div class="kj"><table class="kt">
@@ -754,6 +777,103 @@
   function lejarKad() {
     const m = {}; lejarRows.filter(r => lejarPilih.has(r.id)).forEach(r => { m[r.tab + '|' + r.noMaktab] = { tab:r.tab, noMaktab:r.noMaktab, nama:r.nama }; });
     bukaKad(Object.values(m));
+  }
+
+  // ================= MUAT NAIK TRANSAKSI =================
+  let mnRows = [], mnFailNama = '', mnHasil = null, mnModSemak = '';
+  const MN_HDR = { NORUJUKANTRANSAKSI:'ref', NORUJUKAN:'ref', MASATRANSAKSI:'masa', TARIKHTRANSAKSI:'masa', KODPUSAT:'kod', JENISBAYARAN:'jenis',
+    NOICPELAJAR:'ic', NOKPPELAJAR:'ic', NOIC:'ic', NOKP:'ic', TINGKATANPELAJAR:'ting', TINGKATAN:'ting', NILAIBAYARANRM:'nilai', NILAIBAYARAN:'nilai',
+    NAMAPELAJAR:'nama', NAMA:'nama', NILAINOMINALWANGCARUMANRM:'nominal', NILAINOMINALRM:'nominal' };
+  const mnMod = () => { const r = document.querySelector('input[name=mnMod]:checked'); return r ? r.value : ''; };
+  function mnReset() { mnRows = []; mnHasil = null; $('mnResult').innerHTML = ''; $('mnAksi').style.display = 'none'; }
+  function mnXlsx() {
+    if (window.XLSX) return Promise.resolve(window.XLSX);
+    return new Promise((ok, fail) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+      sc.onload = () => ok(window.XLSX); sc.onerror = () => fail(new Error('Pembaca Excel gagal dimuatkan. Simpan fail sebagai CSV dan cuba semula.')); document.head.appendChild(sc); });
+  }
+  function mnBacaSatu(f) {
+    const csv = /\.(csv|txt)$/i.test(f.name);
+    return new Promise((ok, fail) => { const rd = new FileReader(); rd.onerror = () => fail(new Error('Fail ' + f.name + ' tidak dapat dibaca.'));
+      rd.onload = () => { if (csv) ok(parseDelimited(rd.result)); else mnXlsx().then(X => { const wb = X.read(new Uint8Array(rd.result), { type:'array' });
+        ok(X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header:1, raw:true, defval:'' })); }).catch(fail); };
+      if (csv) rd.readAsText(f); else rd.readAsArrayBuffer(f); })
+      .then(grid => {
+        let h = -1, keys = [];
+        for (let i = 0; i < Math.min(grid.length, 10); i++) { const k = grid[i].map(x => MN_HDR[String(x).toUpperCase().replace(/[^A-Z]/g,'')] || null); if (k.indexOf('ref') > -1 && k.indexOf('ic') > -1) { h = i; keys = k; break; } }
+        if (h < 0) throw new Error(f.name + ': tajuk lajur "No Rujukan Transaksi" dan "No IC Pelajar" tidak dijumpai.');
+        ['masa','nilai'].forEach(k => { if (keys.indexOf(k) < 0) throw new Error(f.name + ': lajur ' + (k === 'masa' ? '"Masa Transaksi"' : '"Nilai Bayaran (RM)"') + ' tidak dijumpai.'); });
+        return grid.slice(h + 1).filter(r => r.some(x => String(x).trim() !== '')).map(r => { const o = { fail: f.name }; keys.forEach((k, i) => { if (k && o[k] == null) o[k] = r[i]; }); return o; });
+      });
+  }
+  function mnSemak() {
+    const files = Array.from($('mnFail').files || []), mod = mnMod();
+    if (!mod) { $('mnResult').innerHTML = '<div class="msg error" style="display:block">Sila pilih jenis muat naik dahulu.</div>'; return; }
+    if (!files.length) { $('mnResult').innerHTML = '<div class="msg error" style="display:block">Sila pilih fail.</div>'; return; }
+    $('mnResult').innerHTML = '<div class="loader">Membaca fail...</div>'; $('mnAksi').style.display = 'none'; $('btnMnSemak').disabled = true;
+    Promise.all(files.map(mnBacaSatu)).then(parts => {
+      mnRows = [].concat.apply([], parts); mnFailNama = files.map(f => f.name).join(', ');
+      const hantar = mnRows.map(r => ({ ref:r.ref, masa:r.masa, ic:r.ic, nama:r.nama, ting:r.ting, nilai:r.nilai, nominal:r.nominal, kod:r.kod, jenis:r.jenis }));
+      $('mnResult').innerHTML = '<div class="loader">Memadankan ' + mnRows.length + ' transaksi...</div>';
+      return gs('semakMuatNaik', cToken, mod, hantar);
+    }).then(res => {
+      $('btnMnSemak').disabled = false;
+      if (!res.success) { $('mnResult').innerHTML = '<div class="msg error" style="display:block">'+esc(res.message)+'</div>'; return; }
+      mnHasil = res; mnModSemak = mod; mnPapar();
+    }).catch(err => { $('btnMnSemak').disabled = false; if (!onSessionError(err)) $('mnResult').innerHTML = '<div class="msg error" style="display:block">'+esc(err.message)+'</div>'; });
+  }
+  const MN_LABEL = { PADAN:'Padan', PILIH:'Pilih pelajar', PENDUA:'Sudah ada', TOLAK:'Ditolak' };
+  function mnPapar() {
+    const r = mnHasil.ringkasan, b = mnHasil.baris;
+    const masalah = b.filter(x => x.status === 'PILIH' || x.status === 'TOLAK' || (x.status === 'PADAN' && x.amaran));
+    const amaranMod = mnHasil.mod === 'SEJARAH' ? 'Mod <b>Sejarah</b>: baki pelajar tidak berubah.' : 'Mod <b>Bayaran</b>: baki pelajar akan berkurang. Pastikan bayaran ini belum termasuk dalam lajur Bayaran.';
+    $('mnResult').innerHTML = `<div class="msg ${r.padan + r.pilih ? 'success' : 'error'}" style="display:block">${r.baris} transaksi dibaca (RM ${wang(r.jumlahSemua)}).
+      <b>${r.padan}</b> padan (RM ${wang(r.jumlahPadan)}), <b>${r.pilih}</b> perlu pilih pelajar, <b>${r.pendua}</b> sudah dimasukkan (dilangkau), <b>${r.tolak}</b> ditolak, ${r.amaran} amaran. ${amaranMod}</div>` +
+      (masalah.length ? '<div class="table-scroll" style="max-height:420px"><table><tr><th>Baris</th><th>No. Rujukan</th><th>Tarikh</th><th class="num">RM</th><th>Nama (fail)</th><th>No. IC (fail)</th><th>Status</th><th>Pelajar / Sebab</th></tr>' +
+        masalah.map(x => `<tr><td>${x.i + 2}</td><td>${esc(x.ref)}</td><td>${esc(x.tarikh)}</td><td class="num">${wang(x.jumlah)}</td><td>${esc(x.namaFail)}</td><td>${esc(x.icFail)}</td><td>${MN_LABEL[x.status]}</td><td>${
+          x.status === 'PILIH' ? esc(x.sebab) + '<br><select class="mnPilih" data-i="' + x.i + '"><option value="">— tolak baris ini —</option>' + x.calon.map(c => `<option value="${esc(c.kunci)}">${esc(c.nama)} (${esc(c.tab)}, ${esc(c.noMaktab)}${c.kp ? ', IC ' + esc(c.kp) : ''})</option>`).join('') + '</select>'
+          : x.status === 'PADAN' ? esc(x.pelajar.nama) + ' (' + esc(x.pelajar.tab) + ')<br><span class="muted">' + esc(x.amaran) + '</span>' : esc(x.sebab)}</td></tr>`).join('') + '</table></div>' : '');
+    $('mnInfo').textContent = 'Fail: ' + mnFailNama;
+    $('mnAksi').style.display = (r.padan + r.pilih) ? '' : 'none'; $('btnMnSimpan').disabled = false;
+  }
+  function mnSimpan() {
+    if (!mnHasil) return;
+    const pilihan = {}; document.querySelectorAll('.mnPilih').forEach(s => { if (s.value) pilihan[s.dataset.i] = s.value; });
+    const n = mnHasil.ringkasan.padan + Object.keys(pilihan).length;
+    if (!n) { alert('Tiada transaksi untuk disimpan.'); return; }
+    if (!confirm('Simpan ' + n + ' transaksi sebagai ' + (mnModSemak === 'SEJARAH' ? 'SEJARAH (baki tidak berubah)' : 'BAYARAN dalam Lejar (baki berkurang)') + '?')) return;
+    $('btnMnSimpan').disabled = true;
+    const hantar = mnRows.map(r => ({ ref:r.ref, masa:r.masa, ic:r.ic, nama:r.nama, ting:r.ting, nilai:r.nilai, nominal:r.nominal, kod:r.kod, jenis:r.jenis }));
+    gs('simpanMuatNaik', cToken, mnModSemak, hantar, pilihan, mnFailNama).then(res => {
+      if (!res.success) { $('btnMnSimpan').disabled = false; $('mnResult').insertAdjacentHTML('afterbegin', '<div class="msg error" style="display:block">'+esc(res.message)+'</div>'); return; }
+      mnHasil = { mod: res.mod, ringkasan: null, baris: res.baris, selesai: res };
+      $('mnResult').innerHTML = `<div class="msg success" style="display:block">${esc(res.message)}. Dilangkau (sudah ada): ${res.dilangkau}. Ditolak: ${res.ditolak}.</div>` +
+        (res.ditolak ? '<p class="hint">Muat turun senarai masalah, betulkan, kemudian muat naik semula fail yang sama. Transaksi yang sudah masuk akan dilangkau.</p>' : '');
+      $('btnMnSimpan').disabled = true; mnMuatSenarai(); loadLejar();
+    }).catch(err => { $('btnMnSimpan').disabled = false; if (!onSessionError(err)) alert(err.message); });
+  }
+  function mnCsv() {
+    if (!mnHasil) return;
+    const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const rows = mnHasil.baris.filter(x => x.status !== 'PADAN' || x.amaran);
+    const csv = ['Fail,Baris,No Rujukan Transaksi,Tarikh,Nilai (RM),Nama (fail),No IC (fail),Status,Sebab / Amaran'].concat(rows.map(x =>
+      [mnRows[x.i] ? mnRows[x.i].fail : '', x.i + 2, x.ref, x.tarikh, x.jumlah, x.namaFail, x.icFail, MN_LABEL[x.status] || x.status, x.sebab || x.amaran].map(q).join(','))).join('\r\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type:'text/csv;charset=utf-8' })); a.download = 'muat_naik_masalah.csv';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  }
+  function mnMuatSenarai() {
+    gs('senaraiMuatNaik', cToken).then(list => {
+      $('mnSejarah').innerHTML = !list.length ? '<div class="loader">Belum ada muat naik.</div>' :
+        '<div class="table-scroll"><table><tr><th>ID</th><th>Tarikh</th><th>Oleh</th><th>Jenis</th><th>Fail</th><th class="num">Transaksi</th><th class="num">Jumlah (RM)</th><th>Status</th><th></th></tr>' +
+        list.map(m => `<tr class="${m.status==='BATAL'?'row-batal':''}"><td>${esc(m.id)}</td><td>${esc(m.tarikh)}</td><td>${esc(m.oleh)}</td><td>${m.mod==='SEJARAH'?'Sejarah':'Bayaran'}</td><td>${esc(m.fail)}</td>
+          <td class="num">${m.baris}</td><td class="num">${wang(m.jumlah)}</td><td>${esc(m.status)}${m.sebabBatal ? '<br><span class="muted">' + esc(m.sebabBatal) + '</span>' : ''}</td>
+          <td>${m.status==='AKTIF' ? '<span class="admin-only"><button class="link-btn" data-id="'+esc(m.id)+'" onclick="mnBatal(this.dataset.id)">Batal</button></span>' : ''}</td></tr>`).join('') + '</table></div>';
+    }).catch(err => { if (!onSessionError(err)) $('mnSejarah').innerHTML = '<div class="loader">Ralat: '+esc(err.message)+'</div>'; });
+  }
+  function mnBatal(id) {
+    const sebab = prompt('Batalkan SEMUA transaksi dalam muat naik ' + id + '? Nyatakan sebab:');
+    if (!sebab) return;
+    gs('batalMuatNaik', cToken, id, sebab).then(res => { alert(res.message); if (res.success) { mnMuatSenarai(); loadLejar(); } })
+      .catch(err => { if (!onSessionError(err)) alert(err.message); });
   }
 
   // ================= CSV / TAMPAL =================
