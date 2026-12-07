@@ -190,8 +190,13 @@ async function step(n, fn) { try { await fn(); ok(n); } catch (e) { ko(n, e); } 
     for (const v of ['pelajar', 'naik', 'tetapan']) assert.strictEqual(await p.$eval(`.navtab[data-v=${v}]`, e => getComputedStyle(e).display !== 'none'), true, v);
     assert.ok((await p.$$eval('#tableWrap .admin-only', els => els.filter(e => getComputedStyle(e).display !== 'none').length)) > 0);
     await p.screenshot({ path: path.join(out, 'ui-sisi-desktop.png') });
+    await p.click('#adminNav .grp-h >> nth=1'); await p.screenshot({ path: path.join(out, 'ui-sisi-lipat.png') }); await p.click('#adminNav .grp-h >> nth=1');
+    await p.fill('#navCari', 'naik'); assert.strictEqual(await p.$$eval('#adminNav .navtab', els => els.filter(e => e.offsetParent).length), 1); await p.fill('#navCari', '');
     await p.setViewportSize({ width: 390, height: 800 }); await p.screenshot({ path: path.join(out, 'ui-sisi-telefon.png') });
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'tiada tatal mendatar pada telefon');
+    await p.click('.menu-btn'); await p.waitForTimeout(300); await p.screenshot({ path: path.join(out, 'ui-sisi-telefon-menu.png') });
+    await p.click('#adminNav .navtab[data-v=lejar]'); assert.strictEqual(await p.$eval('#adminDashboard', e => e.classList.contains('side-open')), false);
+    assert.strictEqual(await p.$eval('#viewTitle', e => e.textContent), 'Lejar Bayaran'); await p.evaluate(() => nav('senarai'));
     await p.setViewportSize({ width: 1300, height: 900 });
   });
   await step('Sunting pelajar: kelas & guru berubah dan penapis kelas dikemas kini', async () => {
