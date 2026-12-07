@@ -75,7 +75,9 @@ function tulisBaris_(lj, f, b, kumpulan, tarikh, noResit, catatan, oleh) {
 }
 
 // jenis: CARUMAN (disyorkan) | TGR_YURAN | (lanjutan) CARUMAN_SEMASA / TGR_CARUMAN
-function rekodBayaran(token, tab, noMaktab, jenis, slot, jumlah, catatan, sahkanLebih, tarikhBayaran, noResit) {
+// Dibalut: penapis (filter) dibuang sementara supaya tulisan ke F1–F5 tidak hilang (lihat tanpaPenapis_)
+function rekodBayaran() { const a = arguments; return tanpaPenapis_(() => rekodBayaranAsal_.apply(null, a)); }
+function rekodBayaranAsal_(token, tab, noMaktab, jenis, slot, jumlah, catatan, sahkanLebih, tarikhBayaran, noResit) {
   const sess = requireRole_(token, [ROLE_ADMIN, ROLE_KERANI]);
   jumlah = rnd2_(jumlah);
   if (!(jumlah > 0)) return fail_('Jumlah bayaran tidak sah.');
@@ -153,7 +155,9 @@ function pulihMaya_(rowMaya, rows) {
   });
 }
 
-function batalBayaran(token, id, sebab) {
+// Dibalut: penapis (filter) dibuang sementara supaya tulisan ke F1–F5 tidak hilang (lihat tanpaPenapis_)
+function batalBayaran() { const a = arguments; return tanpaPenapis_(() => batalBayaranAsal_.apply(null, a)); }
+function batalBayaranAsal_(token, id, sebab) {
   const sess = requireRole_(token, [ROLE_ADMIN, ROLE_KERANI]);
   sebab = String(sebab || '').trim();
   if (!sebab) return fail_('Sila nyatakan sebab pembatalan.');
@@ -188,7 +192,9 @@ function batalBayaran(token, id, sebab) {
 }
 
 // p: { tarikhBayaran, noResit, catatan, jumlah } — medan tidak diberi dikekalkan
-function kemaskiniBayaran(token, id, p, sahkanLebih) {
+// Dibalut: penapis (filter) dibuang sementara supaya tulisan ke F1–F5 tidak hilang (lihat tanpaPenapis_)
+function kemaskiniBayaran() { const a = arguments; return tanpaPenapis_(() => kemaskiniBayaranAsal_.apply(null, a)); }
+function kemaskiniBayaranAsal_(token, id, p, sahkanLebih) {
   const sess = requireRole_(token, [ROLE_ADMIN, ROLE_KERANI]);
   p = p || {};
   const lock = LockService.getScriptLock();
@@ -211,6 +217,7 @@ function kemaskiniBayaran(token, id, p, sahkanLebih) {
 
     // 1) hanya metadata berubah: kemas kini di tempat
     if (Math.abs(jumlahBaru - lama.jumlah) < 0.005) {
+      if (noResit === String(lama.noResit || '') && catatan === String(lama.catatan || '') && fmtTgl_(tarikh) === lama.tarikh) return { success: true, message: 'Tiada perubahan.' };
       rows.forEach(x => { const rr = x.idx + 1; lj.getRange(rr, LJ.TARIKH_BAYAR).setValue(tarikh); lj.getRange(rr, LJ.NO_RESIT).setValue(noResit); lj.getRange(rr, LJ.CATATAN).setValue(catatan); });
       audit_(sess.username, 'EDIT_BAYARAN', normMaktab_(r0[LJ.NO_MAKTAB - 1]) + ' ' + id, lama, { jumlah: jumlahBaru, noResit, catatan, tarikh: fmtTgl_(tarikh) });
       return { success: true, message: 'Bayaran dikemas kini.' };

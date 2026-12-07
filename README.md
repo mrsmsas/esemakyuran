@@ -12,9 +12,10 @@ Google Sheet hanya pangkalan data dan **susun atur Excel asal (tab F1–F5, laju
 |---|:-:|:-:|
 | Lihat senarai, tapis, cetak surat (seorang / pukal) | ✔ | ✔ |
 | Rekod bayaran | ✔ | ✔ |
+| Pilih kadar caruman setiap pelajar (dropdown) | ✔ | ✔ |
 | Sunting / batal bayaran (semua diaudit) | ✔ | ✔ |
 | Tambah / sunting / import pelajar | | ✔ |
-| Naik tingkatan, Tetapan kadar, Urus pengguna | | ✔ |
+| Naik tingkatan, Tetapan (senarai pilihan kadar), Urus pengguna | | ✔ |
 
 Peranan dikuatkuasakan **di server** (`requireRole_`), bukan sekadar disembunyikan dalam skrin.
 
@@ -58,6 +59,17 @@ dan **dua jadual tahun** (kiri/kanan): Yuran Pendaftaran + Januari–Disember de
 - Alamat tetap & no. telefon (tiada dalam F1–F5) disimpan dalam tab pilihan **Tambahan** (No. Maktab | Alamat | Telefon) — susun atur F1–F5 tidak berubah.
 - Cetak kad tahun semasa **sebelum** naik tingkatan (kotak pengesahan wajib dalam skrin Naik Tingkatan).
 
+## Kadar caruman (setiap pelajar)
+
+Kadar berbeza bagi setiap individu. Admin mengisi **senarai pilihan kadar** di *Tetapan* (cth. `0, 50, 80, 100`; kali pertama diisi
+automatik daripada kadar sedia ada dalam F1–F5 oleh `sediakanSistem`). Staf (Kerani/Admin) memilih kadar setiap pelajar melalui dropdown
+**Kadar Sebulan** di *Senarai & Cetak*; perubahan terus mengira semula baki (W = kadar × bulan) dan direkod dalam Audit.
+Kadar di luar senarai ditolak di pelayan. Import pelajar mesti mengandungi lajur *KADAR CARUMAN SEBULAN* daripada senarai.
+
+## Cetak draf
+
+Kad rekod dan surat dipaparkan sebagai **pratonton (draf)** dahulu; cetak hanya selepas disemak.
+
 ## Naik tingkatan
 
 Setiap tab mempunyai tetingkap 5 tahun (slot 1..5 = tahun pelajar di Tingkatan 1..5), jadi **baris dipindah tanpa mengubah angka**
@@ -66,7 +78,7 @@ dan pengepala tahun tab dianjak +1:
 `F5` → arkib `F5 2026` (nilai dibekukan, masih boleh dicari & dibayar) · `F4→F5` · `F3→F4` · `F2→F3` · `F1→F2` · `F1` dikosongkan.
 **Semua tunggakan (semua tahun) digabung menjadi SATU jumlah pada lajur tahun yang berakhir** (cth. "2026" = jumlah hingga 2026);
 lajur tahun lama dikosongkan dan sistem seterusnya hanya membaca jumlah itu (pecahan asal disimpan dalam tab `Rekod Tahunan`).
-Paparan ibu bapa kekal seperti dulu. Kadar baharu dari **Tetapan**.
+Paparan ibu bapa kekal seperti dulu. **Kadar setiap pelajar dibawa tanpa perubahan**; staf memilih kadar tahun baharu melalui dropdown.
 Sandaran penuh (salinan spreadsheet) dibuat dahulu secara automatik.
 
 ## Pasang pada salinan ujian
@@ -80,15 +92,20 @@ Sandaran penuh (salinan spreadsheet) dibuat dahulu secara automatik.
 ## Ujian
 
 ```bash
-node test/backend.test.js        # 57 ujian logik pelayan (Sheets & Apps Script ditiru)
+node test/backend.test.js        # 61 ujian logik pelayan (Sheets & Apps Script ditiru)
 NODE_PATH=$(npm root -g) node test/e2e.js /tmp   # 27 ujian pelayar (Playwright) -> kod pelayan sebenar
 ```
 
 Ujian menggunakan tiruan Google Sheets/Apps Script (`test/gas-mock.js`). **Penukaran HTML→PDF sebenar, thumbnail Drive,
 `makeCopy` dan kebenaran OAuth hanya boleh diuji dalam Apps Script** — uji dengan 2–3 pelajar dahulu.
 
+## Log masuk ibu bapa
+
+ID = **No. Maktab**, kata laluan = **No. KP pelajar** (12 digit; sempang dan ruang diabaikan). Mesej ralat sama sama ada No. Maktab
+atau No. KP yang salah. 5 percubaan gagal bagi satu No. Maktab menguncinya selama 10 minit. Pelajar tanpa No. KP yang sah diminta
+menghubungi pejabat, dan disenaraikan dalam tab **Semakan** setiap kali `sediakanSistem` dijalankan.
+
 ## Belum dibuat / perlu dibincang
 
 - Perlindungan sheet (hanya skrip boleh edit) — hidupkan semasa pelancaran.
 - Lebihan bayaran (baki negatif) tidak dibawa ke tahun depan secara automatik (amaran dipaparkan).
-- Had percubaan log masuk ibu bapa (Apps Script tiada IP klien).

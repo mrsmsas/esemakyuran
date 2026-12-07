@@ -7,16 +7,16 @@ const TEMPLATE_HEAD = ['NAMA','NO. KP','NO. MAKTAB','NO. AKAUN','BANTUAN PENDIDI
 function getTemplateCsv(token) {
   requireRole_(token, [ROLE_ADMIN]);
   return TEMPLATE_HEAD.join(',') + '\n' +
-    'CONTOH NAMA BIN CONTOH,100101010101,AK270001,331700000000,TIADA,-,05/01/2027,1,1 BERLIAN,CIKGU CONTOH,80,0,"NO 1 JALAN CONTOH, 33000 KUALA KANGSAR",0191234567\n';
+    'CONTOH NAMA BIN CONTOH,100101010101,AK270001,331700000000,TIADA,-,05/01/2027,1,1 BERLIAN,CIKGU CONTOH,80,,"NO 1 JALAN CONTOH, 33000 KUALA KANGSAR",0191234567\n';
 }
 
 // ---------- Tetapan ----------
 function getTetapan(token) {
   requireRole_(token, [ROLE_ADMIN]);
-  const kadar = {};
-  ACTIVE_TABS.forEach(t => { const v = getSetting_('KADAR_' + t, ''); kadar[t] = v === '' ? '' : n(v); });
-  return { tahun:tahunSemasa_(), bulan:bulanCaruman_(), mula:bulanMula_(), kadar };
+  return { tahun:tahunSemasa_(), bulan:bulanCaruman_(), mula:bulanMula_(), pilihanKadar:pilihanKadar_(), yuranPendaftaran:yuranPendaftaran_() };
 }
+// Admin & Kerani: senarai pilihan kadar untuk dropdown
+function getPilihanKadar(token) { requireRole_(token, [ROLE_ADMIN, ROLE_KERANI]); return pilihanKadar_(); }
 
 function simpanTetapan(token, t) {
   const s = requireRole_(token, [ROLE_ADMIN]);
@@ -27,14 +27,21 @@ function simpanTetapan(token, t) {
   const sebelum = getTetapan(token);
   const mula = (t.mula === '' || t.mula == null) ? bulanMula_() : parseInt(t.mula, 10);
   if (!(mula >= 1 && mula <= 12)) return fail_('Bulan mula caruman mesti antara 1 dan 12.');
+  let pilihan = null;
+  if (t.pilihanKadar != null) {
+    try { pilihan = parsePilihanKadar_(t.pilihanKadar); } catch (e) { return fail_(e.message); }
+    if (!pilihan.length) return fail_('Senarai pilihan kadar tidak boleh kosong.');
+  }
+  let yuran = null;
+  if (t.yuranPendaftaran != null && String(t.yuranPendaftaran).trim() !== '') {
+    yuran = Number(t.yuranPendaftaran);
+    if (isNaN(yuran) || yuran < 0) return fail_('Yuran pendaftaran mesti nombor 0 atau lebih.');
+    yuran = rnd2_(yuran);
+  }
   sh.getRange(2, 2).setValue(bulan);
   setSetting_('BULAN_MULA', mula);
-  ACTIVE_TABS.forEach((tab, i) => {
-    const v = t.kadar && t.kadar[tab];
-    if (v === '' || v == null) return;
-    if (!(n(v) >= 0)) throw new Error('Kadar ' + tab + ' tidak sah.');
-    sh.getRange(3 + i, 2).setValue(n(v));
-  });
+  if (pilihan) setSetting_('PILIHAN_KADAR', pilihan.join(','));
+  if (yuran !== null) setSetting_('YURAN_PENDAFTARAN', yuran);
   audit_(s.username, 'TETAPAN', 'Tetapan', sebelum, getTetapan(token));
   return { success:true, message:'Tetapan disimpan.' };
 }
@@ -52,7 +59,7 @@ function validateRow_(r, existing, seen) {
     noMaktab: normMaktab_(r.noMaktab), noAkaun: cleanStr_(r.noAkaun), bantuan: cleanStr_(r.bantuan) || 'TIADA',
     kategori: cleanStr_(r.kategori) || '-', tarikhDaftar: cleanStr_(r.tarikhDaftar),
     tingkatan: parseInt(r.tingkatan, 10) || 1, kelas: cleanStr_(r.kelas), guru: cleanStr_(r.guru).toUpperCase(),
-    kadar: (r.kadar === '' || r.kadar == null) ? '' : n(r.kadar), yuranDaftar: n(r.yuranDaftar),
+    kadar: (r.kadar === '' || r.kadar == null) ? '' : n(r.kadar), yuranDaftar: (r.yuranDaftar === '' || r.yuranDaftar == null) ? yuranPendaftaran_() : n(r.yuranDaftar),
     alamat: cleanStr_(r.alamat), telefon: cleanStr_(r.telefon)
   };
   if (!d.nama) e.push('Nama kosong');
@@ -60,7 +67,8 @@ function validateRow_(r, existing, seen) {
   else if (!/^[A-Z0-9]{4,12}$/.test(d.noMaktab)) e.push('No. Maktab tidak sah (' + d.noMaktab + ')');
   if (!/^\d{12}$/.test(d.noKp)) e.push('No. KP mesti 12 digit');
   if (!(d.tingkatan >= 1 && d.tingkatan <= 5)) e.push('Tingkatan mesti 1–5');
-  if (d.kadar !== '' && !(d.kadar >= 0)) e.push('Kadar caruman tidak sah');
+  if (d.kadar === '') e.push('Kadar caruman kosong (pilih daripada senarai kadar)');
+  else { try { d.kadar = semakKadar_(d.kadar); } catch (err) { e.push(err.message); } }
   if (d.yuranDaftar < 0) e.push('Yuran pendaftaran tidak sah');
   if (d.noMaktab) {
     if (existing && existing[d.noMaktab]) e.push('No. Maktab sudah wujud (tab ' + existing[d.noMaktab] + ')');
@@ -77,11 +85,6 @@ function semakImport_(rows) {
     const baris = i + 1;
     if (res.ok) {
       seen[res.data.noMaktab] = baris;
-      if (res.data.kadar === '') {
-        const def = getSetting_('KADAR_F' + res.data.tingkatan, '');
-        if (def === '') { errors.push({ baris, nama:res.data.nama, mesej:'Kadar caruman tiada: isi dalam fail atau tetapkan KADAR_F' + res.data.tingkatan + ' di Tetapan' }); return; }
-        res.data.kadar = n(def);
-      }
       ok.push(res.data);
     } else {
       errors.push({ baris, nama:cleanStr_(r.nama), mesej:res.errors.join('; ') });
@@ -100,10 +103,12 @@ function semakImport(token, rows) {
   return { success:true, jumlah:rows.length, sah:r.ok.length, ralat:r.errors, bolehImport:r.errors.length === 0 };
 }
 
+// Baris seterusnya selepas blok pelajar. Jika ada kandungan di bawah blok (jumlah/petunjuk),
+// satu baris disisip supaya kandungan itu ditolak ke bawah dan jarak kosong dikekalkan.
 function nextRow_(sheet) {
   const v = sheet.getDataRange().getValues();
-  let last = 1;
-  for (let i = 1; i < v.length; i++) if (v[i][COL.NAMA - 1] !== '' && v[i][COL.NAMA - 1] != null) last = i + 1;
+  const last = akhirBlok_(v);                 // bil. baris (termasuk tajuk) dalam blok = baris terakhir pelajar
+  if (sheet.getLastRow() > last) sheet.insertRowsAfter(last, 1);
   return last + 1;
 }
 
@@ -135,7 +140,9 @@ function tulisPelajar_(d) {
   return { tab, rowIndex:r };
 }
 
-function importPelajar(token, rows) {
+// Dibalut: penapis (filter) dibuang sementara supaya tulisan ke F1–F5 tidak hilang (lihat tanpaPenapis_)
+function importPelajar() { const a = arguments; return tanpaPenapis_(() => importPelajarAsal_.apply(null, a)); }
+function importPelajarAsal_(token, rows) {
   const s = requireRole_(token, [ROLE_ADMIN]);
   if (!rows || !rows.length) return fail_('Tiada data untuk diimport.');
   if (rows.length > 600) return fail_('Maksimum 600 baris sekali import.');
@@ -155,7 +162,9 @@ function importPelajar(token, rows) {
 
 function tambahPelajar(token, obj) { return importPelajar(token, [obj]); }
 
-function kemasKiniPelajar(token, tab, noMaktab, perubahan) {
+// Dibalut: penapis (filter) dibuang sementara supaya tulisan ke F1–F5 tidak hilang (lihat tanpaPenapis_)
+function kemasKiniPelajar() { const a = arguments; return tanpaPenapis_(() => kemasKiniPelajarAsal_.apply(null, a)); }
+function kemasKiniPelajarAsal_(token, tab, noMaktab, perubahan) {
   const s = requireRole_(token, [ROLE_ADMIN]);
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
@@ -167,7 +176,7 @@ function kemasKiniPelajar(token, tab, noMaktab, perubahan) {
       if (!EDIT_FIELDS[k]) return;
       let v = perubahan[k];
       if (k === 'noKp') { v = String(v).replace(/[\s-]/g, ''); if (!/^\d{12}$/.test(v)) throw new Error('No. KP mesti 12 digit'); }
-      else if (k === 'kadar') { if (!(n(v) >= 0)) throw new Error('Kadar tidak sah'); v = n(v); }
+      else if (k === 'kadar') { if (rnd2_(v) === rnd2_(f.row[COL.KADAR - 1])) return; v = semakKadar_(v); }
       else if (k === 'nama' || k === 'guru') { v = cleanStr_(v).toUpperCase(); if (k === 'nama' && !v) throw new Error('Nama kosong'); }
       else v = cleanStr_(v);
       const col = EDIT_FIELDS[k];
@@ -193,8 +202,38 @@ function kemasKiniPelajar(token, tab, noMaktab, perubahan) {
   } finally { lock.releaseLock(); }
 }
 
+// Admin & Kerani: tetapkan kadar caruman sebulan seorang pelajar (dropdown; mesti dalam senarai pilihan Tetapan)
+// Dibalut: penapis (filter) dibuang sementara supaya tulisan ke F1–F5 tidak hilang (lihat tanpaPenapis_)
+function tetapkanKadar() { const a = arguments; return tanpaPenapis_(() => tetapkanKadarAsal_.apply(null, a)); }
+function tetapkanKadarAsal_(token, tab, noMaktab, kadar) {
+  const s = requireRole_(token, [ROLE_ADMIN, ROLE_KERANI]);
+  if (!isActiveTab_(String(tab))) return fail_('Kadar hanya boleh ditukar bagi pelajar aktif (F1–F5).');
+  let k;
+  try { k = semakKadar_(kadar); } catch (e) { return fail_(e.message); }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const f = cariPelajar_(noMaktab, tab);
+    if (!f || f.tab !== tab) return fail_('Pelajar tidak dijumpai.');
+    const lama = n(f.row[COL.KADAR - 1]);
+    if (rnd2_(lama) !== k) {
+      f.sheet.getRange(f.rowIndex, COL.KADAR).setValue(k);
+      audit_(s.username, 'KADAR_PELAJAR', tab + ' ' + normMaktab_(noMaktab), { kadar:lama }, { kadar:k });
+    }
+    const again = cariPelajar_(noMaktab, tab);
+    const stu = mapRow(again.row, again.rowIndex, again.tab, again.headers);
+    const tx = tambahanMap_()[normMaktab_(noMaktab)];
+    stu.maklumatDiri.alamat = tx ? tx.alamat : ''; stu.maklumatDiri.telefon = tx ? tx.telefon : '';
+    return { success:true, message:'Kadar ' + normMaktab_(noMaktab) + ' ditetapkan RM' + k.toFixed(2) + ' sebulan.', student:stu };
+  } catch (err) {
+    return fail_('Ralat: ' + err.message);
+  } finally { lock.releaseLock(); }
+}
+
 // Kemas kini kelas & homeroom secara pukal selepas naik tingkatan: [{noMaktab, kelas, guru}]
-function kemasKiniKelasPukal(token, rows) {
+// Dibalut: penapis (filter) dibuang sementara supaya tulisan ke F1–F5 tidak hilang (lihat tanpaPenapis_)
+function kemasKiniKelasPukal() { const a = arguments; return tanpaPenapis_(() => kemasKiniKelasPukalAsal_.apply(null, a)); }
+function kemasKiniKelasPukalAsal_(token, rows) {
   const s = requireRole_(token, [ROLE_ADMIN]);
   if (!rows || !rows.length) return fail_('Tiada data.');
   const lock = LockService.getScriptLock();

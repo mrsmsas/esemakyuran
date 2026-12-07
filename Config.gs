@@ -8,7 +8,7 @@ const SS_ID = "1-qejiM2L0rSTmbFwXklc11KL-RK6yYxVlWMBE3RejHk";
 
 const SHEET_ADMIN   = "Admin";          // pengguna sistem (nama, username, kata laluan [hash], peranan)
 const SHEET_LEJAR   = "Lejar";          // lejar bayaran (sumber tunggal bayaran)
-const SHEET_TETAPAN = "Tetapan";        // B1 = tahun semasa, B2 = bil. bulan caruman, A3:B7 = kadar F1..F5
+const SHEET_TETAPAN = "Tetapan";        // B1 = tahun semasa, B2 = bil. bulan caruman, PILIHAN_KADAR = senarai kadar untuk dropdown
 const SHEET_AUDIT   = "Audit";          // log perubahan data (pelajar, tetapan, pengguna, naik tingkatan)
 const SHEET_SEMAKAN = "Semakan";        // laporan semakan konsistensi data
 const SHEET_TAMBAHAN = "Tambahan";      // pilihan: No. Maktab | Alamat tetap | No. telefon (untuk kad rekod)

@@ -13,6 +13,9 @@ class Sheet {
   getDataRange() { return new Range(this, 1, 1, Math.max(1, this.getLastRow()), Math.max(1, this.getLastColumn())); }
   getRange(r, c, nr = 1, nc = 1) { return new Range(this, r, c, nr, nc); }
   appendRow(arr) { const r = this.getLastRow() + 1; new Range(this, r, 1, 1, arr.length).setValues([arr]); }
+  insertRowsAfter(r, k) { for (let i = 0; i < k; i++) { this.v.splice(r, 0, []); this.f.splice(r, 0, []); } this._ensure(this.v.length, 1); return this; }
+  getFilter() { return this.filter || null; }
+  _tersembunyi(R) { if (!this.filter || R < 1) return false; const row = this.v[R] || []; return Object.keys(this.filter.k).some(c => this.filter.k[c].getHiddenValues().indexOf(String(row[c - 1])) > -1); }
   deleteRow(r) { this.v.splice(r - 1, 1); this.f.splice(r - 1, 1); }
   copyTo(ss) { const s = new Sheet(ss, 'Copy of ' + this.name); s.v = this.v.map(r => r.slice()); s.f = this.f.map(r => r.slice()); ss.sheets.push(s); return s; }
   cell(r, c) {
@@ -25,6 +28,7 @@ class Range {
   constructor(sh, r, c, nr, nc) { Object.assign(this, { sh, r, c, nr, nc }); sh._ensure(r + nr - 1, c + nc - 1); }
   getValues() { const o = []; for (let i = 0; i < this.nr; i++) { const row = []; for (let j = 0; j < this.nc; j++) row.push(this.sh.cell(this.r + i, this.c + j)); o.push(row); } return o; }
   getValue() { return this.sh.cell(this.r, this.c); }
+  getColumn() { return this.c; } getNumColumns() { return this.nc; } getRow() { return this.r; } getNumRows() { return this.nr; }
   getFormulas() { const o = []; for (let i = 0; i < this.nr; i++) { const row = []; for (let j = 0; j < this.nc; j++) row.push(this.sh.f[this.r - 1 + i][this.c - 1 + j] || ''); o.push(row); } return o; }
   setValues(a) {
     if (a.length !== this.nr || a[0].length !== this.nc) throw new Error('setValues: saiz tidak sepadan (' + a.length + 'x' + a[0].length + ' vs ' + this.nr + 'x' + this.nc + ')');
@@ -38,8 +42,16 @@ class Range {
   setFormula(x) { if (!isF(x)) throw new Error('bukan formula: ' + x); this._set(0, 0, x); return this; }
   clearContent() { for (let i = 0; i < this.nr; i++) for (let j = 0; j < this.nc; j++) this._set(i, j, ''); return this; }
   setNumberFormat() { return this; }
-  _set(i, j, x) { const R = this.r - 1 + i, C = this.c - 1 + j; this.sh._ensure(R + 1, C + 1); if (isF(x)) { this.sh.f[R][C] = x; this.sh.v[R][C] = ''; } else { this.sh.f[R][C] = ''; this.sh.v[R][C] = x == null ? '' : x; } }
+  _set(i, j, x) { const R = this.r - 1 + i, C = this.c - 1 + j; this.sh._ensure(R + 1, C + 1); if (this.sh._tersembunyi(R)) return; if (isF(x)) { this.sh.f[R][C] = x; this.sh.v[R][C] = ''; } else { this.sh.f[R][C] = ''; this.sh.v[R][C] = x == null ? '' : x; } }
 }
+class Filter {
+  constructor(sh, nc) { this.sh = sh; this.nc = nc; this.k = {}; }
+  getRange() { return new Range(this.sh, 1, 1, Math.max(1, this.sh.getLastRow()), this.nc); }
+  getColumnFilterCriteria(c) { return this.k[c] || null; }
+  removeColumnFilterCriteria(c) { delete this.k[c]; return this; }
+  setColumnFilterCriteria(c, cr) { this.k[c] = cr; return this; }
+}
+const penapisNama = (sh, nama) => { const f = new Filter(sh, 26); f.k[1] = { getHiddenValues: () => nama.slice() }; sh.filter = f; return f; };
 class Spreadsheet {
   constructor() { this.sheets = []; }
   getSheets() { return this.sheets; }
@@ -96,7 +108,7 @@ function createEnv() {
   };
   const ctx = vm.createContext(g);
   const dir = path.join(__dirname, '..');
-  const files = ['Config', 'Data', 'Auth', 'Ledger', 'Pelajar', 'Naik', 'Setup', 'Kad', 'Pdf', 'Code'];
+  const files = ['Config', 'Data', 'Auth', 'Ledger', 'Pelajar', 'Naik', 'Setup', 'Kad', 'Import', 'Pdf', 'Code'];
   const src = files.map(f => fs.readFileSync(path.join(dir, f + '.gs'), 'utf8')).join('\n;\n');
   vm.runInContext(src, ctx, { filename: 'gabungan.gs' });
   const call = (fn, ...args) => vm.runInContext(fn, ctx)(...args);
@@ -104,4 +116,4 @@ function createEnv() {
   return { ss, ctx, call, state, cache, reset };
 }
 
-module.exports = { createEnv, Sheet, Spreadsheet };
+module.exports = { createEnv, Sheet, Spreadsheet, penapisNama };
