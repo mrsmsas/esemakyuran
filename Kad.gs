@@ -63,13 +63,15 @@ function snapshotMengikutPelajar_() {
 }
 
 // Jadual satu tahun. Pulang null jika tahun kosong (jadual kosong untuk tulis tangan).
-function binaJadualTahun_(y, f, entries, snaps, sejarah) {
+// tp (pilihan): { tahun, bulan, mula } dari Tetapan — dibaca sekali oleh pemanggil supaya tidak membaca Tetapan bagi setiap kad
+function binaJadualTahun_(y, f, entries, snaps, sejarah, tp) {
   const blank = () => BULAN_NAMA.map(b => ({ bulan: b, tarikh: '', resit: '', jumlah: '', tunggakan: '', luar: false }));
   const t = { tahun: y || '', kadar: '', rows: blank(), yuran: { bulan: 'YURAN PENDAFTARAN', tarikh: '', resit: '', jumlah: '', tunggakan: '' }, lebihan: 0, bawaanLebih: 0, asasLama: 0, sejarah: 0, sejarahLebih: 0, tunggakanTahun: '', tiadaData: true };
   if (!y) return t;
 
   const aktif = isActiveTab_(f.tab);
-  const cur = tahunSemasa_();
+  tp = tp || { tahun: tahunSemasa_(), bulan: bulanCaruman_(), mula: bulanMula_() };
+  const cur = tp.tahun;
   // indeks slot untuk tahun y berdasarkan pengepala tab semasa pelajar
   let si = -1;
   for (let i = 0; i < 5; i++) if (tahunDariLabel_(f.headers[TYR[i] - 1]) === y || tahunDariLabel_(f.headers[TCR[i] - 1]) === y) { si = i; break; }
@@ -90,7 +92,7 @@ function binaJadualTahun_(y, f, entries, snaps, sejarah) {
   const jmlSemasa = semasa.reduce((s, e) => s + e.jumlah, 0);
   let kadar = 0, bulan = 0, mula = 1, bayaranTotal = 0;
   const snap = snaps[y + '|' + normMaktab_(f.row[COL.NO_MAKTAB - 1])];
-  if (y === cur && aktif) { kadar = n(f.row[COL.KADAR - 1]); bulan = bulanCaruman_(); mula = bulanMula_(); bayaranTotal = n(f.row[COL.BAYARAN_SEMASA - 1]); }
+  if (y === cur && aktif) { kadar = n(f.row[COL.KADAR - 1]); bulan = tp.bulan; mula = tp.mula; bayaranTotal = n(f.row[COL.BAYARAN_SEMASA - 1]); }
   else if (snap) { kadar = snap.kadar; bulan = snap.bulan; mula = snap.mula; bayaranTotal = snap.bayaran; }
   t.kadar = kadar > 0 ? kadar : '';
   if (!(kadar > 0 && bulan > 0)) return t;                      // tahun tanpa data bulanan: jadual kosong, hanya jumlah tunggakan tahun
@@ -141,6 +143,7 @@ function getKadRekod(token, items, kiri, kanan) {
   const yL = parseInt(kiri, 10) || 0, yR = parseInt(kanan, 10) || 0;
 
   const lejar = lejarAktifMengikutPelajar_(), snaps = snapshotMengikutPelajar_(), tam = tambahanMap_(), sejarah = sejarahMengikutPelajar_();
+  const tp = { tahun: tahunSemasa_(), bulan: bulanCaruman_(), mula: bulanMula_() };
   const cache = {}, kad = [], skipped = [];
   items.forEach(it => {
     const tab = String(it.tab || '');
@@ -159,12 +162,12 @@ function getKadRekod(token, items, kiri, kanan) {
         telefon: x.telefon, alamat: x.alamat, tarikhDaftar: fmtTgl_(r[COL.TARIKH_DAFTAR - 1]), guru: r[COL.GURU - 1], kategori: r[COL.KATEGORI - 1] || '',
         tanda: { 'AWAM': /AWAM/.test(kat), 'ANAK MARA': /ANAK/.test(kat), 'BUDI': /BUDI/.test(kat), 'TUNAS GELIGA': /TUNAS/.test(kat),
                  'PETRONAS': /PETRONAS/.test(kat), 'LAIN-LAIN': /LAIN/.test(kat), 'WANG CARUMAN': true, 'WANG SAKU': false },
-        jadual: [binaJadualTahun_(yL, f, ent, snaps, sejarah[key]), binaJadualTahun_(yR, f, ent, snaps, sejarah[key])]
+        jadual: [binaJadualTahun_(yL, f, ent, snaps, sejarah[key], tp), binaJadualTahun_(yR, f, ent, snaps, sejarah[key], tp)]
       });
       return;
     }
     skipped.push(it.noMaktab || '?');
   });
   if (!kad.length) return fail_('Tiada rekod sah. Sila muat semula senarai.');
-  return { success: true, logo: getLogoB64(), tahunSemasa: tahunSemasa_(), kad, skipped };
+  return { success: true, logo: getLogoB64(), tahunSemasa: tp.tahun, kad, skipped };
 }
