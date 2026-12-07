@@ -74,7 +74,7 @@ async function step(n, fn) { try { await fn(); ok(n); } catch (e) { ko(n, e); } 
   await loginStaff(p, 'kerani1');
   await step('Tab Admin-sahaja & butang Sunting disembunyikan untuk Kerani', async () => {
     for (const v of ['pelajar', 'naik', 'tetapan']) assert.strictEqual(await p.$eval(`.navtab[data-v=${v}]`, e => getComputedStyle(e).display), 'none', v);
-    assert.strictEqual(await p.$eval('.navtab[data-v=lejar]', e => getComputedStyle(e).display), 'block');
+    assert.strictEqual(await p.$eval('.navtab[data-v=lejar]', e => getComputedStyle(e).display !== 'none'), true);
     assert.strictEqual(await p.$$eval('#tableWrap .admin-only', els => els.filter(e => getComputedStyle(e).display !== 'none').length), 0);
   });
   await step('Penapis lalai "ada tunggakan" memaparkan 5 pelajar; status/kelas/jenis/minimum menapis', async () => {
@@ -187,8 +187,12 @@ async function step(n, fn) { try { await fn(); ok(n); } catch (e) { ko(n, e); } 
   p = await newPage();
   await loginStaff(p, 'admin1');
   await step('Admin nampak semua tab & butang Sunting', async () => {
-    for (const v of ['pelajar', 'naik', 'tetapan']) assert.strictEqual(await p.$eval(`.navtab[data-v=${v}]`, e => getComputedStyle(e).display), 'block', v);
+    for (const v of ['pelajar', 'naik', 'tetapan']) assert.strictEqual(await p.$eval(`.navtab[data-v=${v}]`, e => getComputedStyle(e).display !== 'none'), true, v);
     assert.ok((await p.$$eval('#tableWrap .admin-only', els => els.filter(e => getComputedStyle(e).display !== 'none').length)) > 0);
+    await p.screenshot({ path: path.join(out, 'ui-sisi-desktop.png') });
+    await p.setViewportSize({ width: 390, height: 800 }); await p.screenshot({ path: path.join(out, 'ui-sisi-telefon.png') });
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'tiada tatal mendatar pada telefon');
+    await p.setViewportSize({ width: 1300, height: 900 });
   });
   await step('Sunting pelajar: kelas & guru berubah dan penapis kelas dikemas kini', async () => {
     await p.fill('#searchInput', 'M0101'); await p.click('#tableWrap >> text=Sunting'); await p.fill('#e_kelas', '2 BERLIAN'); await p.fill('#e_guru', 'cikgu baru');

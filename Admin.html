@@ -11,14 +11,16 @@
     </div>
   </div>
 
-  <div class="container">
-    <div class="navtabs" id="adminNav">
-      <button class="navtab active" data-v="senarai" onclick="nav('senarai')">Senarai &amp; Cetak</button>
-      <button class="navtab" data-v="lejar" onclick="nav('lejar')">Lejar Bayaran</button>
-      <button class="navtab admin-only" data-v="pelajar" onclick="nav('pelajar')">Pelajar</button>
-      <button class="navtab admin-only" data-v="naik" onclick="nav('naik')">Naik Tingkatan</button>
-      <button class="navtab admin-only" data-v="tetapan" onclick="nav('tetapan')">Tetapan &amp; Pengguna</button>
-    </div>
+  <div class="container admin-shell">
+    <nav class="navtabs sidenav" id="adminNav" aria-label="Menu panel staf">
+      <div class="sidenav-h">Menu</div>
+      <button class="navtab active" data-v="senarai" onclick="nav('senarai')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>Senarai &amp; Cetak</span></button>
+      <button class="navtab" data-v="lejar" onclick="nav('lejar')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M9 10v9"/></svg><span>Lejar Bayaran</span></button>
+      <div class="sidenav-h admin-only">Pentadbir</div>
+      <button class="navtab admin-only" data-v="pelajar" onclick="nav('pelajar')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5"/></svg><span>Pelajar</span></button>
+      <button class="navtab admin-only" data-v="naik" onclick="nav('naik')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg><span>Naik Tingkatan</span></button>
+      <button class="navtab admin-only" data-v="tetapan" onclick="nav('tetapan')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 4.6V4.5a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 19.4 9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 2z"/></svg><span>Tetapan &amp; Pengguna</span></button>
+    </nav>
 
     <!-- ========== SENARAI & CETAK ========== -->
     <section id="view-senarai">
@@ -412,6 +414,8 @@
     ['senarai','lejar','pelajar','naik','tetapan'].forEach(x => $('view-'+x).classList.toggle('hidden', x !== v));
     if (v === 'lejar') { loadLejar(); mnMuatSenarai(); }
     if (v === 'tetapan') { loadTetapan(); loadUsers(); }
+    if (window.matchMedia('(max-width:860px)').matches) { const a = document.querySelector('#adminNav .navtab.active'); if (a) a.scrollIntoView({ block:'nearest', inline:'center' }); }
+    else window.scrollTo({ top:0 });
   }
 
   // ================= SENARAI =================
