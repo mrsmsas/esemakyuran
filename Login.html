@@ -84,14 +84,6 @@
       </div>
     </div>
 
-    <!-- KAD D: REKOD BAYARAN (RESIT) -->
-    <div class="card">
-      <h2>Rekod Bayaran Wang Caruman</h2>
-      <div style="overflow-x:auto">
-        <table id="jadualResit" class="tbl-tunggakan"></table>
-      </div>
-    </div>
-
   </div>
 </div>
 
@@ -260,7 +252,7 @@
     google.script.run
       .withSuccessHandler(res => {
         btn.textContent='Semak Status Yuran'; btn.disabled=false;
-        if (res.success) { cSheetName=res.student.sheetName; cRowIndex=res.student.rowIndex; renderParent(res.student); renderResit(res.student.resit); show('parentDashboard'); hide('loginScreen'); }
+        if (res.success) { cSheetName=res.student.sheetName; cRowIndex=res.student.rowIndex; renderParent(res.student); show('parentDashboard'); hide('loginScreen'); }
         else showMsg('loginMsg', res.message, 'error');
       })
       .withFailureHandler(err => { btn.textContent='Semak Status Yuran'; btn.disabled=false; showMsg('loginMsg','Ralat: '+err.message,'error'); })
@@ -317,20 +309,6 @@
         <tr><td>Wang Caruman</td>${tdCR}<td class="jumlah">${RM(y.jmlTgrCaruman)}</td></tr>
         <tr><td>Pendaftaran</td>${tdYR}<td class="jumlah">${RM(y.jmlTgrYuran)}</td></tr>
       </tbody>`;
-  }
-
-  function renderResit(list) {
-    list = list || [];
-    if (!list.length) {
-      $('jadualResit').innerHTML = '<tbody><tr><td colspan="5" style="text-align:center;font-weight:400">Tiada rekod bayaran.</td></tr></tbody>';
-      return;
-    }
-    let jum = 0;
-    const rows = list.map(r => { jum += Number(r.jumlah)||0;
-      return `<tr><td>${esc(r.tarikh)}<br><span style="font-weight:400;color:#667">${esc(r.masa)}</span></td><td>${esc(r.noRujukan)}</td><td>${esc(r.jenis)}</td><td>T${esc(r.tingkatan)}</td><td class="jumlah">${RM(r.jumlah)}</td></tr>`; }).join('');
-    $('jadualResit').innerHTML = `
-      <thead><tr><th>Tarikh Bayaran</th><th>No. Rujukan / Resit</th><th>Jenis</th><th>Tingkatan</th><th>Jumlah</th></tr></thead>
-      <tbody>${rows}<tr><td colspan="4" style="text-align:right">Jumlah dibayar (${list.length} transaksi)</td><td class="jumlah">${RM(jum)}</td></tr></tbody>`;
   }
 
   function fld(label, value) {

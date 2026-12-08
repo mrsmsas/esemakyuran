@@ -1,10 +1,6 @@
 {
   "timeZone": "Asia/Kuala_Lumpur",
-  "dependencies": {
-    "enabledAdvancedServices": [
-      { "userSymbol": "Drive", "serviceId": "drive", "version": "v3" }
-    ]
-  },
+  "dependencies": {},
   "exceptionLogging": "STACKDRIVER",
   "runtimeVersion": "V8",
   "webapp": {

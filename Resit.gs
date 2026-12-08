@@ -5,15 +5,16 @@
  * dan dipaparkan pada kad pelajar (padanan mengikut No. KP).
  ************************************************************/
 
+const RESIT_SS_ID = "10qOiqPFwkYkHk60zYb_wRv2Bo79HEEKz7iTGIcBf_1k";   // Google Sheet eYuran
 const SHEET_RESIT = "Resit";
 const RESIT_HEADERS = [
   'No. Rujukan (Resit)', 'Tarikh Bayaran', 'Masa Bayaran', 'No. KP',
   'Tingkatan Semasa Bayaran', 'Jumlah (RM)', 'Nama', 'Jenis Bayaran', 'Fail Sumber'
 ];
-const R = { REF:0, TARIKH:1, MASA:2, KP:3, TING:4, JUMLAH:5, NAMA:6, JENIS:7, FAIL:8 };
+const RS = { REF:0, TARIKH:1, MASA:2, KP:3, TING:4, JUMLAH:5, NAMA:6, JENIS:7, FAIL:8 };
 
 // dd/MM/yyyy + HH:mm:ss -> yyyy-MM-dd HH:mm:ss (kunci susunan)
-function capMasa_(tarikh, masa) {
+function resitCap_(tarikh, masa) {
   const m = String(tarikh).match(/^(\d\d)\/(\d\d)\/(\d{4})$/);
   return m ? m[3]+'-'+m[2]+'-'+m[1]+' '+masa : '';
 }
@@ -21,7 +22,7 @@ function capMasa_(tarikh, masa) {
 // ---------- Fungsi tulen (tiada kebergantungan Apps Script, boleh diuji di Node) ----------
 
 // No. KP: buang bukan digit, pulihkan sifar pendahulu yang hilang apabila Excel menyimpannya sebagai nombor.
-function normKp_(v) {
+function resitKp_(v) {
   let s = String(v == null ? '' : v).replace(/\D/g, '');
   if (!s) return '';
   while (s.length < 12) s = '0' + s;
@@ -29,7 +30,7 @@ function normKp_(v) {
 }
 
 // "4/12/2026 10:50:11 PG" (d/m/yyyy, PG = pagi, PTG = petang) -> {tarikh:'04/12/2026', masa:'10:50:11', cap:'2026-12-04 10:50:11'}
-function parseMasaTransaksi_(v) {
+function resitParseMasa_(v) {
   if (v instanceof Date) {
     const tz = (typeof Session !== 'undefined') ? Session.getScriptTimeZone() : 'Asia/Kuala_Lumpur';
     const t = (typeof Utilities !== 'undefined') ? Utilities.formatDate(v, tz, 'dd/MM/yyyy HH:mm:ss') : '';
@@ -43,12 +44,12 @@ function parseMasaTransaksi_(v) {
   const ap = (m[7] || '').toUpperCase();
   if ((ap === 'PTG' || ap === 'PM') && h < 12) h += 12;
   if ((ap === 'PG'  || ap === 'AM') && h === 12) h = 0;
-  const dd = n2_(m[1]), mm = n2_(m[2]), hh = n2_(h);
+  const dd = resitN2_(m[1]), mm = resitN2_(m[2]), hh = resitN2_(h);
   return { tarikh: dd+'/'+mm+'/'+m[3], masa: hh+':'+m[5]+':'+m[6], cap: m[3]+'-'+mm+'-'+dd+' '+hh+':'+m[5]+':'+m[6] };
 }
-function n2_(x) { x = String(x); return x.length < 2 ? '0'+x : x; }
+function resitN2_(x) { x = String(x); return x.length < 2 ? '0'+x : x; }
 
-function parseNilai_(v) {
+function resitNilai_(v) {
   if (typeof v === 'number') return v;
   const f = parseFloat(String(v == null ? '' : v).replace(/[^0-9.\-]/g, ''));
   return isNaN(f) ? 0 : f;
@@ -68,16 +69,16 @@ function parseResitRows_(values, namaFail) {
     const r = values[i];
     if (r[cRef] === '' || r[cRef] == null) continue;
     const ref = (typeof r[cRef] === 'number') ? String(Math.round(r[cRef])) : String(r[cRef]).trim();
-    const t = parseMasaTransaksi_(r[cMasa]);
-    const kp = normKp_(r[cKp]);
+    const t = resitParseMasa_(r[cMasa]);
+    const kp = resitKp_(r[cKp]);
     if (!ref || !t || !kp) { skipped.push(ref || ('baris '+(i+1))); continue; }
     const row = [];
-    row[R.REF] = ref; row[R.TARIKH] = t.tarikh; row[R.MASA] = t.masa; row[R.KP] = kp;
-    row[R.NAMA] = cNama >= 0 ? String(r[cNama]).trim() : '';
-    row[R.TING] = cTing >= 0 ? String(r[cTing]).trim() : '';
-    row[R.JENIS] = cJenis >= 0 ? String(r[cJenis]).trim() : 'Wang Caruman';
-    row[R.JUMLAH] = parseNilai_(r[cNilai]);
-    row[R.FAIL] = namaFail || '';
+    row[RS.REF] = ref; row[RS.TARIKH] = t.tarikh; row[RS.MASA] = t.masa; row[RS.KP] = kp;
+    row[RS.NAMA] = cNama >= 0 ? String(r[cNama]).trim() : '';
+    row[RS.TING] = cTing >= 0 ? String(r[cTing]).trim() : '';
+    row[RS.JENIS] = cJenis >= 0 ? String(r[cJenis]).trim() : 'Wang Caruman';
+    row[RS.JUMLAH] = resitNilai_(r[cNilai]);
+    row[RS.FAIL] = namaFail || '';
     out.push(row);
   }
   return { rows: out, skipped: skipped };
@@ -118,7 +119,7 @@ function importResitDariFolder(folderId) {
 
 // Tulis ke tab Resit; rujukan yang sudah ada tidak digandakan (selamat dijalankan berulang kali).
 function simpanResit_(rows) {
-  const ss = SpreadsheetApp.openById(SS_ID);
+  const ss = SpreadsheetApp.openById(RESIT_SS_ID);
   let sh = ss.getSheetByName(SHEET_RESIT);
   if (!sh) {
     sh = ss.insertSheet(SHEET_RESIT);
@@ -134,13 +135,13 @@ function simpanResit_(rows) {
     const baru = [], lihat = new Set();
     let jumlah = 0;
     rows.forEach(r => {
-      if (sedia.has(r[R.REF]) || lihat.has(r[R.REF])) return;
-      lihat.add(r[R.REF]); baru.push(r); jumlah += r[R.JUMLAH];
+      if (sedia.has(r[RS.REF]) || lihat.has(r[RS.REF])) return;
+      lihat.add(r[RS.REF]); baru.push(r); jumlah += r[RS.JUMLAH];
     });
     if (baru.length) {
       const start = sh.getLastRow() + 1;
       // Format teks pada No. Rujukan, tarikh, masa, No. KP, cap masa supaya tidak ditukar oleh Sheets
-      [R.REF, R.TARIKH, R.MASA, R.KP].forEach(c =>
+      [RS.REF, RS.TARIKH, RS.MASA, RS.KP].forEach(c =>
         sh.getRange(start, c + 1, baru.length, 1).setNumberFormat('@'));
       sh.getRange(start, 1, baru.length, RESIT_HEADERS.length).setValues(baru);
     }
@@ -153,16 +154,16 @@ function simpanResit_(rows) {
 // ---------- Paparan pada kad ----------
 // Semua resit bagi satu No. KP, terkini dahulu.
 function getResitByKp_(noKp) {
-  const kp = normKp_(noKp);
+  const kp = resitKp_(noKp);
   if (!kp) return [];
-  const sh = SpreadsheetApp.openById(SS_ID).getSheetByName(SHEET_RESIT);
+  const sh = SpreadsheetApp.openById(RESIT_SS_ID).getSheetByName(SHEET_RESIT);
   if (!sh || sh.getLastRow() < 2) return [];
-  const found = sh.getRange(2, R.KP + 1, sh.getLastRow() - 1, 1)
+  const found = sh.getRange(2, RS.KP + 1, sh.getLastRow() - 1, 1)
     .createTextFinder(kp).matchEntireCell(true).findAll();
   const list = found.map(c => sh.getRange(c.getRow(), 1, 1, RESIT_HEADERS.length).getValues()[0]);
-  list.sort((a, b) => capMasa_(b[R.TARIKH], b[R.MASA]).localeCompare(capMasa_(a[R.TARIKH], a[R.MASA])));
+  list.sort((a, b) => resitCap_(b[RS.TARIKH], b[RS.MASA]).localeCompare(resitCap_(a[RS.TARIKH], a[RS.MASA])));
   return list.map(r => ({
-    noRujukan: String(r[R.REF]), tarikh: String(r[R.TARIKH]), masa: String(r[R.MASA]),
-    jenis: String(r[R.JENIS] || 'Wang Caruman'), tingkatan: String(r[R.TING]), jumlah: n(r[R.JUMLAH])
+    noRujukan: String(r[RS.REF]), tarikh: String(r[RS.TARIKH]), masa: String(r[RS.MASA]),
+    jenis: String(r[RS.JENIS] || 'Wang Caruman'), tingkatan: String(r[RS.TING]), jumlah: Number(r[RS.JUMLAH]) || 0
   }));
 }

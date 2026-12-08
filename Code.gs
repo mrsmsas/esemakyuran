@@ -78,10 +78,7 @@ function loginParent(sheetName, idInput) {
     };
 
     const row = sheet.getRange(rowIndex, 1, 1, LAST_COL).getValues()[0];
-    const student = mapRow(row, rowIndex, sheetName, headers);
-    try { student.resit = getResitByKp_(student.maklumatDiri.noKp); }   // resit sebenar: No Rujukan + tarikh bayaran
-    catch (e) { student.resit = []; }
-    return { success:true, role:'parent', student: student };
+    return { success:true, role:'parent', student: mapRow(row, rowIndex, sheetName, headers) };
 
   } catch(err) {
     return { success:false, message:'Ralat sistem: '+err.message };
