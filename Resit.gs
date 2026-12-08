@@ -7,10 +7,16 @@
 
 const SHEET_RESIT = "Resit";
 const RESIT_HEADERS = [
-  'No. Rujukan (Resit)', 'Tarikh Bayaran', 'Masa Bayaran', 'No. KP', 'Nama',
-  'Tingkatan Semasa Bayaran', 'Jenis Bayaran', 'Jumlah (RM)', 'Fail Sumber', 'Cap Masa (susunan)'
+  'No. Rujukan (Resit)', 'Tarikh Bayaran', 'Masa Bayaran', 'No. KP',
+  'Tingkatan Semasa Bayaran', 'Jumlah (RM)', 'Nama', 'Jenis Bayaran', 'Fail Sumber'
 ];
-const R = { REF:0, TARIKH:1, MASA:2, KP:3, NAMA:4, TING:5, JENIS:6, JUMLAH:7, FAIL:8, CAP:9 };
+const R = { REF:0, TARIKH:1, MASA:2, KP:3, TING:4, JUMLAH:5, NAMA:6, JENIS:7, FAIL:8 };
+
+// dd/MM/yyyy + HH:mm:ss -> yyyy-MM-dd HH:mm:ss (kunci susunan)
+function capMasa_(tarikh, masa) {
+  const m = String(tarikh).match(/^(\d\d)\/(\d\d)\/(\d{4})$/);
+  return m ? m[3]+'-'+m[2]+'-'+m[1]+' '+masa : '';
+}
 
 // ---------- Fungsi tulen (tiada kebergantungan Apps Script, boleh diuji di Node) ----------
 
@@ -72,7 +78,6 @@ function parseResitRows_(values, namaFail) {
     row[R.JENIS] = cJenis >= 0 ? String(r[cJenis]).trim() : 'Wang Caruman';
     row[R.JUMLAH] = parseNilai_(r[cNilai]);
     row[R.FAIL] = namaFail || '';
-    row[R.CAP] = t.cap;
     out.push(row);
   }
   return { rows: out, skipped: skipped };
@@ -135,7 +140,7 @@ function simpanResit_(rows) {
     if (baru.length) {
       const start = sh.getLastRow() + 1;
       // Format teks pada No. Rujukan, tarikh, masa, No. KP, cap masa supaya tidak ditukar oleh Sheets
-      [R.REF, R.TARIKH, R.MASA, R.KP, R.CAP].forEach(c =>
+      [R.REF, R.TARIKH, R.MASA, R.KP].forEach(c =>
         sh.getRange(start, c + 1, baru.length, 1).setNumberFormat('@'));
       sh.getRange(start, 1, baru.length, RESIT_HEADERS.length).setValues(baru);
     }
@@ -155,9 +160,9 @@ function getResitByKp_(noKp) {
   const found = sh.getRange(2, R.KP + 1, sh.getLastRow() - 1, 1)
     .createTextFinder(kp).matchEntireCell(true).findAll();
   const list = found.map(c => sh.getRange(c.getRow(), 1, 1, RESIT_HEADERS.length).getValues()[0]);
-  list.sort((a, b) => String(b[R.CAP]).localeCompare(String(a[R.CAP])));
+  list.sort((a, b) => capMasa_(b[R.TARIKH], b[R.MASA]).localeCompare(capMasa_(a[R.TARIKH], a[R.MASA])));
   return list.map(r => ({
     noRujukan: String(r[R.REF]), tarikh: String(r[R.TARIKH]), masa: String(r[R.MASA]),
-    jenis: String(r[R.JENIS]), tingkatan: String(r[R.TING]), jumlah: n(r[R.JUMLAH])
+    jenis: String(r[R.JENIS] || 'Wang Caruman'), tingkatan: String(r[R.TING]), jumlah: n(r[R.JUMLAH])
   }));
 }
