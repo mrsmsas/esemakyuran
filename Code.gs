@@ -8,6 +8,12 @@ const SS_ID       = "10qOiqPFwkYkHk60zYb_wRv2Bo79HEEKz7iTGIcBf_1k";
 const SHEET_ADMIN = "Admin";
 const SHEET_LOG   = "Log Transaksi";
 
+// ---- Suis capaian ibu bapa ----
+// false = ibu bapa tidak boleh semak status / muat turun PDF (admin tidak terjejas).
+// Tukar kepada true dan Deploy > Manage deployments > New version untuk membuka semula.
+const AKSES_IBUBAPA_AKTIF = false;
+const MESEJ_AKSES_DITUTUP = "Semakan status yuran ditutup sementara kerana kemas kini data. Sila cuba semula kemudian.";
+
 const SHEET_TINGKATAN = {
   F1: 'f1', F2: 'f2', F3: 'f3', F4: 'f4', F5: 'f5'
 };
@@ -58,6 +64,7 @@ function include(filename) {
 
 // ============ AUTH: IBU BAPA ============
 function loginParent(sheetName, idInput) {
+  if (!AKSES_IBUBAPA_AKTIF) return { success:false, message:MESEJ_AKSES_DITUTUP };
   idInput = String(idInput || '').trim();
   if (!idInput) return { success:false, message:'Sila masukkan No. Maktab.' };
   if (!SHEET_TINGKATAN[sheetName]) return { success:false, message:'Sila pilih tingkatan yang sah.' };
@@ -266,7 +273,9 @@ function logBayaran(nama, noMaktab, tingkatan, jenis, tahunIdx, jumlah, catatan,
 }
 
 // ============ PDF ============
-function generateStatementPDF(sheetName, rowIndex) {
+function generateStatementPDF(sheetName, rowIndex, token) {
+  if (token) requireAdmin_(token);   // admin sentiasa dibenarkan
+  else if (!AKSES_IBUBAPA_AKTIF) return { success:false, message:MESEJ_AKSES_DITUTUP };
   try {
     const sheet = SpreadsheetApp.openById(SS_ID).getSheetByName(SHEET_TINGKATAN[sheetName]);
     if (!sheet) return { success:false, message:'Tab tidak dijumpai.' };

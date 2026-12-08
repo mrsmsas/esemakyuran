@@ -546,7 +546,7 @@
         link.download=res.filename; document.body.appendChild(link); link.click(); document.body.removeChild(link);
       })
       .withFailureHandler(err=>{ if(btnEl){btnEl.textContent=orig;btnEl.disabled=false;} alert('Ralat: '+err.message); })
-      .generateStatementPDF(sheetName, rowIndex);
+      .generateStatementPDF(sheetName, rowIndex, cAdmin ? cToken : null);
   }
 </script>
 </body>
