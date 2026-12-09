@@ -11,7 +11,7 @@ Sistem semakan status yuran dan caruman pelajar (Google Apps Script web app + Go
 | `Stylesheet.html` | CSS (di-include oleh `Login.html`) |
 | `appsscript.json` | Manifest projek Apps Script |
 
-Data disimpan dalam Google Sheet (tab `F1`–`F5`, `Admin`, `Log Transaksi`). ID sheet ada dalam `Code.gs` (`SS_ID`), kini menunjuk ke "SANDARAN sebelum v2 - 7 Dis 2026 - full pelajar yuran caruman".
+Data disimpan dalam Google Sheet (tab `F1`–`F5`, `Admin`, `Log Transaksi`). ID sheet ada dalam `Code.gs` (`SS_ID`).
 
 ## Nota
 

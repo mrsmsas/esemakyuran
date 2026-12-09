@@ -4,7 +4,7 @@
  ************************************************************/
 
 // ============ KONFIGURASI ============
-const SS_ID       = "1f_5Ie_zvuCrr1NqlZDOI_PjIUDagBOG9M4B6h6amiSc";
+const SS_ID       = "10qOiqPFwkYkHk60zYb_wRv2Bo79HEEKz7iTGIcBf_1k";
 const SHEET_ADMIN = "Admin";
 const SHEET_LOG   = "Log Transaksi";
 
