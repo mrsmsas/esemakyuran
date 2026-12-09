@@ -9,7 +9,7 @@ const SHEET_ADMIN = "Admin";
 const SHEET_LOG   = "Log Transaksi";
 
 const SHEET_TINGKATAN = {
-  F1: 'f1', F2: 'f2', F3: 'f3', F4: 'f4', F5: 'f5'
+  F1: 'F1', F2: 'F2', F3: 'F3', F4: 'F4', F5: 'F5'
 };
 const SHEET_NAMES = Object.keys(SHEET_TINGKATAN);
 
