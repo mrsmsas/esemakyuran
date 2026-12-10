@@ -85,7 +85,7 @@ Sandaran penuh (salinan spreadsheet) dibuat dahulu secara automatik.
 
 1. Cipta projek Apps Script baharu; salin semua `*.gs`, `*.html`, `appsscript.json`.
 2. `SS_ID` dalam `Config.gs` mesti ID **salinan ujian**.
-3. Jalankan fungsi `sediakanSistem` sekali (beri kebenaran). Semak tab **Semakan** untuk pelajar yang nilainya tidak konsisten.
+3. Jalankan `pratontonSediakanSistem` dahulu (tiada apa diubah; lihat tab **Pratonton Setup**: baki sekarang vs baki baharu). Jika betul, jalankan fungsi `sediakanSistem` sekali (beri kebenaran). Bayaran yang sudah ada dalam Lejar tidak dikira dua kali (baki awal = X lama − jumlah Lejar). Semak tab **Semakan** untuk pelajar yang nilainya tidak konsisten.
 4. Di tab **Admin**: tukar peranan akaun kerani kepada `Kerani`. Kata laluan lama (teks biasa) dinaik taraf kepada hash pada log masuk pertama; **tukar kata laluan semua akaun**.
 5. Deploy → Web app (Execute as: Me, Access: Anyone).
 

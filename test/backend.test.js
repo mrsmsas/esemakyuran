@@ -34,6 +34,30 @@ console.log('\n[Setup sistem]');
   global.__env = env;
 }
 
+console.log('\n[Setup: bayaran dalam Lejar tidak dikira dua kali; pratonton]');
+{
+  const env = build();
+  const tet = env.ss.insertSheet('Tetapan'); tet.appendRow(['TAHUN_SEMASA', 2026]); tet.appendRow(['BULAN_CARUMAN', 11]);
+  const lj = env.ss.insertSheet('Lejar');
+  lj.appendRow(['ID','Tarikh','Nama','No. Maktab','Tab','Jenis','Slot','Jumlah (RM)','Catatan','Oleh','Status','Tarikh Batal','Oleh Batal','Sebab Batal','Tahun','Tarikh Bayaran','No. Resit','Kumpulan']);
+  lj.appendRow(['a', '', 'ALI', 'M0501', 'F5', 'CARUMAN_SEMASA', '', 660, '', 'x', 'AKTIF', '', '', '', 2026, '', 'R1', 'k']);   // sudah termasuk dalam X lama (660)
+  lj.appendRow(['b', '', 'BAKAR', 'M0502', 'F5', 'CARUMAN_SEMASA', '', 80, '', 'x', 'AKTIF', '', '', '', 2026, '', 'R2', 'k']);  // bayaran baharu, belum dalam X
+  const x0 = env.ss.getSheetByName('F5').f[find(env, 'F5', 'M0501') - 1][X - 1];
+  const pr = env.call('pratontonSediakanSistem');
+  test('Pratonton: F5 tidak diubah, tab Pratonton Setup dicipta, hanya baki yang berubah disenaraikan', () => {
+    assert.strictEqual(env.ss.getSheetByName('F5').f[find(env, 'F5', 'M0501') - 1][X - 1], x0);
+    assert.ok(!env.ss.getSheetByName('Semakan'));
+    const pt = env.ss.getSheetByName('Pratonton Setup');
+    assert.strictEqual(pr.pelajarBakiBerubah, 1); assert.strictEqual(pt.cell(2, 2), 'M0502'); near(pt.cell(2, 4), 880); near(pt.cell(2, 5), 800);
+  });
+  env.call('sediakanSistem');
+  test('Setup: bayaran yang sudah ada dalam Lejar dikira sekali sahaja', () => {
+    near(cell(env, 'F5', 'M0501', X), 660); near(cell(env, 'F5', 'M0501', Z), 0);      // bukan 1320
+    near(cell(env, 'F5', 'M0502', X), 80); near(cell(env, 'F5', 'M0502', Z), 800);
+    assert.ok(/^=SUMIFS\(/.test(env.ss.getSheetByName('F5').f[find(env, 'F5', 'M0501') - 1][X - 1]));
+  });
+}
+
 console.log('\n[Log masuk & peranan]');
 {
   const env = build(); env.call('sediakanSistem');

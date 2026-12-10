@@ -11,6 +11,23 @@
 function sediakanSistem() { const r = sediakanSistem_(); Logger.log(JSON.stringify(r, null, 1)); return r; }
 function sediakanSistemAdmin(token) { requireRole_(token, [ROLE_ADMIN]); return sediakanSistem_(); }
 
+// PRATONTON: tiada apa ditulis ke F1–F5/Tetapan/Lejar. Hanya mengisi tab "Pratonton Setup" dengan baki lama vs baki baharu.
+// Jalankan ini dahulu, semak, kemudian baru jalankan sediakanSistem.
+function pratontonSediakanSistem() { const r = sediakanSistem_(true); Logger.log(JSON.stringify(r, null, 1)); return r; }
+
+// Jumlah Lejar (CARUMAN_SEMASA, AKTIF, tahun semasa) mengikut No. Maktab — sama dengan SUMIFS dalam lajur X
+function jumlahLejarSemasa_() {
+  const out = {}, lj = ss_().getSheetByName(SHEET_LEJAR);
+  if (!lj || lj.getLastRow() < 2) return out;
+  const tahun = tahunSemasa_();
+  lj.getDataRange().getValues().slice(1).forEach(r => {
+    if (r[LJ.JENIS - 1] !== JENIS.SEMASA || r[LJ.STATUS - 1] !== 'AKTIF' || parseInt(r[LJ.TAHUN - 1], 10) !== tahun) return;
+    const k = normMaktab_(r[LJ.NO_MAKTAB - 1]);
+    out[k] = rnd2_((out[k] || 0) + n(r[LJ.JUMLAH - 1]));
+  });
+  return out;
+}
+
 function tahunDariPengepala_() {
   const sh = ss_().getSheetByName('F5');
   if (!sh) return new Date().getFullYear();
@@ -24,11 +41,13 @@ function tahunDariPengepala_() {
 
 // Dibalut: penapis (filter) dibuang sementara supaya tulisan ke F1–F5 tidak hilang (lihat tanpaPenapis_)
 function sediakanSistem_() { const a = arguments; return tanpaPenapis_(() => sediakanSistemAsal_.apply(null, a)); }
-function sediakanSistemAsal_() {
+function sediakanSistemAsal_(pratonton) {
   const ss = ss_();
   const lapor = { tab:{}, tabBaharu:[], semakan:0 };
+  const sumLejar = jumlahLejarSemasa_(), prat = [];
+  if (pratonton) lapor.pratonton = true;
 
-  if (!ss.getSheetByName(SHEET_TETAPAN)) {
+  if (!pratonton && !ss.getSheetByName(SHEET_TETAPAN)) {
     const t = ss.insertSheet(SHEET_TETAPAN);
     t.getRange(1, 1, 5, 2).setValues([
       ['TAHUN_SEMASA', tahunDariPengepala_()], ['BULAN_CARUMAN', 11],
@@ -36,8 +55,8 @@ function sediakanSistemAsal_() {
     ]);
     lapor.tabBaharu.push(SHEET_TETAPAN);
   }
-  if (!ss.getSheetByName(SHEET_LEJAR)) { ensureLejar_(); lapor.tabBaharu.push(SHEET_LEJAR); }
-  if (!ss.getSheetByName(SHEET_AUDIT)) { audit_('sistem', 'SEDIAKAN_SISTEM', '', '', ''); lapor.tabBaharu.push(SHEET_AUDIT); }
+  if (!pratonton && !ss.getSheetByName(SHEET_LEJAR)) { ensureLejar_(); lapor.tabBaharu.push(SHEET_LEJAR); }
+  if (!pratonton && !ss.getSheetByName(SHEET_AUDIT)) { audit_('sistem', 'SEDIAKAN_SISTEM', '', '', ''); lapor.tabBaharu.push(SHEET_AUDIT); }
 
   const mismatch = [], kadarWujud = [], idTiada = [];
   ACTIVE_TABS.forEach(tab => {
@@ -64,14 +83,24 @@ function sediakanSistemAsal_() {
       kadarWujud.push(n(v[COL.KADAR - 1]));      // teks (cth. PENGECUALIAN) dikira 0
       // X: bayaran
       const xF = f[COL.BAYARAN_SEMASA - 1];
-      let asas = n(v[COL.BAYARAN_SEMASA - 1]);
+      // asasLama = nilai X sebelum ini (dipakai untuk semakan slot). Bayaran yang SUDAH ada dalam Lejar
+      // (cth. muat naik transaksi) sudah termasuk dalam X lama, jadi tidak boleh dikira dua kali:
+      // baki awal baharu = max(0, X lama − jumlah Lejar).
+      const asasLama = n(v[COL.BAYARAN_SEMASA - 1]);
+      let asas = asasLama;
       if (xF && xF.indexOf('SUMIFS') > -1) { xOut.push([xF]); }
-      else { xOut.push([formulaBayaran_(r, asas)]); xBaru++; }
+      else {
+        const sl = sumLejar[normMaktab_(v[COL.NO_MAKTAB - 1])] || 0;
+        asas = Math.max(0, rnd2_(asasLama - sl));
+        xOut.push([formulaBayaran_(r, asas)]); xBaru++;
+        const bakiBaru = rnd2_(n(v[COL.JML_CARUMAN_PATUT - 1]) - asas - sl), bakiLama = n(v[COL.BAKI - 1]);
+        if (Math.abs(bakiBaru - bakiLama) > 0.004) prat.push([tab, v[COL.NO_MAKTAB - 1], v[COL.NAMA - 1], bakiLama, bakiBaru, asasLama, sl, asas]);
+      }
 
       // Slot tahun semasa
       const sF = f[slotCol - 1];
       const W = n(v[COL.JML_CARUMAN_PATUT - 1]);
-      const jangka = Math.max(0, rnd2_(W - asas));
+      const jangka = Math.max(0, rnd2_(W - asasLama));
       const cur = n(v[slotCol - 1]);
       if (sF && sF.charAt(0) === '=') { slotOut.push([sF]); }
       else if (Math.abs(cur - jangka) < 0.005) { slotOut.push(['=MAX(0,W' + r + '-X' + r + ')']); slotBaru++; }
@@ -87,15 +116,29 @@ function sediakanSistemAsal_() {
       if (yF) { const std = '=SUM(R' + r + ':V' + r + ')'; if (yF !== std) { yn = std; qyBaru++; } }
       qOut.push([qn]); yOut.push([yn]);
     }
-    sh.getRange(2, COL.BAYARAN_SEMASA, nr, 1).setValues(xOut);
-    sh.getRange(2, slotCol, nr, 1).setValues(slotOut);
-    sh.getRange(2, COL.JML_TGK_YUR, nr, 1).setValues(qOut);
-    sh.getRange(2, COL.JML_TGK_CARUMAN, nr, 1).setValues(yOut);
+    if (!pratonton) {
+      sh.getRange(2, COL.BAYARAN_SEMASA, nr, 1).setValues(xOut);
+      sh.getRange(2, slotCol, nr, 1).setValues(slotOut);
+      sh.getRange(2, COL.JML_TGK_YUR, nr, 1).setValues(qOut);
+      sh.getRange(2, COL.JML_TGK_CARUMAN, nr, 1).setValues(yOut);
+    }
     lapor.tab[tab] = { baris:nr, formulaBayaranDipasang:xBaru, slotSemasaFormula:slotBaru, jumlahDiseragamkan:qyBaru };
   });
 
   // Senarai pilihan kadar: jika belum ada, isi daripada kadar sedia ada dalam F1–F5
-  if (getSetting_('PILIHAN_KADAR', '') === '' && kadarWujud.length) { setSetting_('PILIHAN_KADAR', parsePilihanKadar_(kadarWujud).join(',')); lapor.pilihanKadar = pilihanKadar_(); }
+  if (!pratonton && getSetting_('PILIHAN_KADAR', '') === '' && kadarWujud.length) { setSetting_('PILIHAN_KADAR', parsePilihanKadar_(kadarWujud).join(',')); lapor.pilihanKadar = pilihanKadar_(); }
+
+  if (pratonton) {
+    const nama = 'Pratonton Setup';
+    let pt = ss.getSheetByName(nama);
+    if (!pt) pt = ss.insertSheet(nama);
+    if (pt.getLastRow() >= 1) pt.getRange(1, 1, pt.getLastRow(), 8).clearContent();
+    pt.getRange(1, 1, 1, 8).setValues([['Tab', 'No. Maktab', 'Nama', 'Baki sekarang (Z)', 'Baki baharu', 'X lama', 'Jumlah Lejar', 'Baki awal baharu']]);
+    if (prat.length) pt.getRange(2, 1, prat.length, 8).setValues(prat);
+    lapor.pelajarBakiBerubah = prat.length;
+    lapor.nota = 'Pratonton sahaja: tiada apa diubah dalam F1–F5. Lihat tab "' + nama + '" (' + prat.length + ' pelajar baki berubah).';
+    return lapor;
+  }
 
   let sem = ss.getSheetByName(SHEET_SEMAKAN);
   if (!sem) sem = ss.insertSheet(SHEET_SEMAKAN);
