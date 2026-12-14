@@ -214,6 +214,18 @@ function rekodBayaran(token, sheetName, rowIndex, jenis, tahunIdx, jumlah, catat
       const w = n(sheet.getRange(rowIndex, COL.JML_CARUMAN_PATUT).getValue());
       sheet.getRange(rowIndex, COL.BAKI).setValue(w - baru);
 
+      // Kemas kini tunggakan caruman tahun semasa (lajur R–V yang tajuknya mengandungi "2026")
+      // dan jumlah tunggakan (Y), supaya surat notis & penapis tunggakan turut berkurang.
+      const tcr  = [COL.TCR_1,COL.TCR_2,COL.TCR_3,COL.TCR_4,COL.TCR_5];
+      const hdr  = sheet.getRange(1, 1, 1, LAST_COL).getValues()[0];
+      const col2026 = tcr.filter(c => String(hdr[c-1]).indexOf('2026') > -1)[0];
+      if (col2026) {
+        sheet.getRange(rowIndex, col2026).setValue(Math.max(0, w - baru));
+        let jml = 0;
+        tcr.forEach(c => { jml += n(sheet.getRange(rowIndex, c).getValue()); });
+        sheet.getRange(rowIndex, COL.JML_TGK_CARUMAN).setValue(jml);
+      }
+
     } else if (jenis==='TGR_YURAN') {
       // tahunIdx 0–4 → lajur TYR_1..TYR_5
       const colTarget = [COL.TYR_1,COL.TYR_2,COL.TYR_3,COL.TYR_4,COL.TYR_5][tahunIdx];
