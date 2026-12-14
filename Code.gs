@@ -124,6 +124,9 @@ function mapRow(row, rowIndex, sheetName, headers) {
     headers[COL.TCR_4-1], headers[COL.TCR_5-1]
   ];
 
+  const idx2026 = labTCR.findIndex(l => String(l).indexOf('2026') > -1);
+  const semasa  = idx2026 > -1 ? n(row[COL.TCR_1-1+idx2026]) : 0;
+
   return {
     rowIndex, sheetName,
     tingkatan: row[COL.TINGKATAN_COL-1] || SHEET_TINGKATAN[sheetName],
@@ -155,10 +158,12 @@ function mapRow(row, rowIndex, sheetName, headers) {
       ],
       jmlCarumanPatut: n(row[COL.JML_CARUMAN_PATUT-1]),  // W
       bayaran2026:     n(row[COL.BAYARAN_2026-1]),        // X
-      // Tunggakan caruman dipaparkan berdasarkan BAKI (Z): baki > 0 = tunggakan, baki < 0 = lebihan bayaran.
-      jmlTgrCaruman:   Math.max(0, n(row[COL.BAKI-1])),
+      // Y = jumlah keseluruhan termasuk tahun lalu. Tunggakan tahun lalu = Y tolak lajur tahun 2026.
+      jmlTgrCaruman:   n(row[COL.JML_TGK_CARUMAN-1]),
+      tgrSemasa:       semasa,
+      tgrTahunLalu:    Math.max(0, n(row[COL.JML_TGK_CARUMAN-1]) - semasa),
+      // Z: hanya bermakna jika negatif (lebihan bayaran); selainnya diabaikan.
       lebihan:         Math.max(0, -n(row[COL.BAKI-1])),
-      jmlTgrCarumanSheet: n(row[COL.JML_TGK_CARUMAN-1]),  // Y (rujukan sahaja)
       baki:            n(row[COL.BAKI-1])                 // Z ✅
     }
   };
