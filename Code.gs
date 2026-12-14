@@ -181,6 +181,8 @@ function getAllStudents(token, sheetFilter) {
     const headers = all[0];
     for (let i=1; i<all.length; i++) {
       if (!all[i][COL.NAMA-1]) continue;
+      // Langkau baris footer/ringkasan (cth. "JUMLAH PELAJAR T1 = 115"): hanya lajur A berisi.
+      if (!all[i][COL.NO_AKAUN-1] && !all[i][COL.KELAS-1] && !all[i][COL.TINGKATAN_COL-1]) continue;
       list.push(mapRow(all[i], i+1, key, headers));
     }
   });
