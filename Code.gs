@@ -155,7 +155,10 @@ function mapRow(row, rowIndex, sheetName, headers) {
       ],
       jmlCarumanPatut: n(row[COL.JML_CARUMAN_PATUT-1]),  // W
       bayaran2026:     n(row[COL.BAYARAN_2026-1]),        // X
-      jmlTgrCaruman:   n(row[COL.JML_TGK_CARUMAN-1]),    // Y
+      // Tunggakan caruman dipaparkan berdasarkan BAKI (Z): baki > 0 = tunggakan, baki < 0 = lebihan bayaran.
+      jmlTgrCaruman:   Math.max(0, n(row[COL.BAKI-1])),
+      lebihan:         Math.max(0, -n(row[COL.BAKI-1])),
+      jmlTgrCarumanSheet: n(row[COL.JML_TGK_CARUMAN-1]),  // Y (rujukan sahaja)
       baki:            n(row[COL.BAKI-1])                 // Z ✅
     }
   };

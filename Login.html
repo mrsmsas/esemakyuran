@@ -287,27 +287,16 @@
       fld('Kadar Yuran Wang Caruman 2026', RM(y.kadarCaruman2026))
     ].join('');
 
-    // Jadual Tunggakan — ekstrak TAHUN SAHAJA (4 digit) dari label header sheet
-    const getTahun = lab => { const m=(lab||'').match(/\d{4}/); return m?m[0]:lab||''; };
-    const labCR = s.labelTahunCaruman.map(getTahun);
-    const labYR = s.labelTahunYuran.map(getTahun);
-
-    const thTahun = labCR.map(l=>`<th>${esc(l)}</th>`).join('');
-    const tdCR = y.tgrCaruman.map(v=>`<td>${RM(v)}</td>`).join('');
-    const tdYR = y.tgrYuran.map(v=>`<td>${RM(v)}</td>`).join('');
-
+    // Jadual ringkas: Baki sehingga Nov 2026 (caruman) + Jumlah Tunggakan Yuran Pendaftaran
+    const st = getStatusBaki(y.baki);
+    const bakiCell = y.baki < 0
+      ? `<span class="${st.cls}">LEBIHAN BAYARAN</span> ${RM(y.lebihan)}`
+      : RM(y.jmlTgrCaruman);
     $('jadualTunggakan').innerHTML = `
-      <thead>
-        <tr>
-          <th rowspan="2" style="min-width:130px">Jenis Yuran</th>
-          <th colspan="${labCR.length}">Tunggakan Bayaran Untuk Tahun Berikut (RM)</th>
-          <th rowspan="2">Jumlah Tunggakan (RM)</th>
-        </tr>
-        <tr>${thTahun}</tr>
-      </thead>
+      <thead><tr><th style="min-width:230px">Jenis Yuran</th><th>Jumlah (RM)</th></tr></thead>
       <tbody>
-        <tr><td>Wang Caruman</td>${tdCR}<td class="jumlah">${RM(y.jmlTgrCaruman)}</td></tr>
-        <tr><td>Pendaftaran</td>${tdYR}<td class="jumlah">${RM(y.jmlTgrYuran)}</td></tr>
+        <tr><td>Wang Caruman (Baki sehingga Nov 2026)</td><td class="jumlah">${bakiCell}</td></tr>
+        <tr><td>Yuran Pendaftaran</td><td class="jumlah">${RM(y.jmlTgrYuran)}</td></tr>
       </tbody>`;
   }
 
