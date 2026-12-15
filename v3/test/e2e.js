@@ -42,6 +42,10 @@ window.google.script.run=(function(){const mk=(ok,ko)=>new Proxy({}, {get:(t,f)=
       await p.waitForFunction(() => /ALI BIN ABU/.test(document.getElementById('selamat').textContent));
       const t = await p.locator('#selamat').innerText(); assert.ok(/900\.00/.test(t) && /20\.00/.test(t) && /920\.00/.test(t), t);
     });
+    await ok('Ibu bapa: butang Cetak surat notis memaparkan surat anak sendiri sahaja', async () => {
+      await p.click('text=Cetak surat notis'); await p.waitForSelector('#lapisan-cetak iframe'); const h = await p.locator('#lapisan-cetak iframe').getAttribute('srcdoc');
+      assert.ok(h.includes('ALI BIN ABU') && h.includes('NOTIS TUNGGAKAN') && !h.includes('SITI'));
+    });
     await p.screenshot({ path: process.env.SS_DIR ? path.join(process.env.SS_DIR, 'ibubapa.png') : '/dev/null' }).catch(() => {});
     await ok('Tiada ralat JavaScript', async () => assert.deepStrictEqual(p.ralatJs, []));
     await p.close();
@@ -79,6 +83,14 @@ window.google.script.run=(function(){const mk=(ok,ko)=>new Proxy({}, {get:(t,f)=
     await ok('Selepas muat naik, tunggakan ALI = 900 - 800 + 20 = 120', async () => {
       await p.click('#s-tab button[data-p=cari]'); await p.click('#s-cari'); await p.waitForSelector('#s-hasil table');
       assert.ok(/120\.00/.test(await p.locator('#s-hasil').innerText()));
+    });
+    await ok('Cetak kad dan surat terpilih dipaparkan dalam iframe', async () => {
+      await p.fill('#s-kata', 'ali bin'); await p.click('#s-cari'); await p.waitForSelector('#s-hasil table'); await p.check('#s-hasil input[type=checkbox]');
+      await p.click('text=Cetak kad terpilih'); await p.waitForSelector('#lapisan-cetak iframe');
+      let h = await p.locator('#lapisan-cetak iframe').getAttribute('srcdoc'); assert.ok(h.includes('KAD REKOD BAYARAN') && h.includes('ALI BIN ABU'));
+      await p.click('#lapisan-cetak button:has-text("Tutup")'); await p.click('text=Cetak surat terpilih'); await p.waitForSelector('#lapisan-cetak iframe');
+      h = await p.locator('#lapisan-cetak iframe').getAttribute('srcdoc'); assert.ok(h.includes('NOTIS TUNGGAKAN') && h.includes('ALI BIN ABU')); await p.click('#lapisan-cetak button:has-text("Tutup")');
+      assert.strictEqual(await p.locator('#lapisan-cetak').count(), 0);
     });
     await ok('Nama pelajar disuntik sebagai teks, bukan HTML (XSS)', async () => {
       env.ss.getSheetByName('F1').v[2][0] = '<img src=x onerror="window.__xss=1"> BUDI';

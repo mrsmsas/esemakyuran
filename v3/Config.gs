@@ -51,3 +51,16 @@ const COL = {
 const LAST_COL = 26;
 
 const MESEJ_IBUBAPA_TUTUP = "Semakan status yuran ditutup sementara. Sila cuba semula kemudian.";
+
+// ---- Kop surat & kad (maklumat awam maktab) ----
+const LOGO_FILE_ID      = "1RJziSnp4Q7htfunUumpgFV0ofKL9e6Y3"; // Logo MARA+MRSM (kanan atas)
+const LOGO_JATA_FILE_ID = "1G-g26VFAdyItRQ-ZJXh5d_PBscj8KtFV"; // Jata Negara (kiri)
+const SCHOOL_TEL     = "05-7524900";
+const SCHOOL_FAKS    = "05-7524901";
+const SCHOOL_WEB     = "www.mara.gov.my";
+const PENGETUA_NAMA  = "KHAIRIL AZRI BIN MOHD HABIBOLLAH";
+const EMEL_CARUMAN   = "caruman@mrsmsultanazlanshah.edu.my";
+const PIC_NAMA       = "Pn. Siti Zuraidah";
+const PIC_TEL        = "05-752 4900";
+const TARIKH_AKHIR_BAYAR_LALAI = "1 Januari 2027";   // boleh diubah dalam Tetapan: TARIKH_AKHIR_BAYAR (teks)
+const SURAT_MAKS = 200;                              // bilangan surat/kad maksimum bagi satu cetakan

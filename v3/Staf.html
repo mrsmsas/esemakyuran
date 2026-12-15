@@ -104,24 +104,34 @@ function parseCsv(teks) {
     const h = $s('s-hasil'); kosong(h); kosong($s('s-butir'));
     if (!r.hasil.length) { h.appendChild(el('div', 'Tiada padanan.', 'nota')); return; }
     const t = el('table', null, 'j'), th = el('thead'), tb = el('tbody'); t.appendChild(th); t.appendChild(tb);
-    const hr = el('tr'); ['Nama', 'Maktab', 'Kelas', 'Tunggakan', ''].forEach((x, i) => hr.appendChild(el('th', x, i === 3 ? 'k' : ''))); th.appendChild(hr);
+    const hr = el('tr'); ['', 'Nama', 'Maktab', 'Kelas', 'Tunggakan', ''].forEach((x, i) => hr.appendChild(el('th', x, i === 4 ? 'k' : ''))); th.appendChild(hr);
     r.hasil.forEach(p => {
-      const tr = el('tr'); sel(tr, p.nama); sel(tr, p.noMaktab); sel(tr, p.tab + ' ' + p.kelas); sel(tr, wangS(p.status.jumlahTunggakan), 'k');
+      const tr = el('tr'); const cb = el('input'); cb.type = 'checkbox'; cb.style.width = 'auto'; cb.dataset.tab = p.tab; cb.dataset.mk = p.noMaktab; sel(tr, '').appendChild(cb); sel(tr, p.nama); sel(tr, p.noMaktab); sel(tr, p.tab + ' ' + p.kelas); sel(tr, wangS(p.status.jumlahTunggakan), 'k');
       const b = el('button', 'Buka', 'k2'); b.type = 'button'; b.onclick = () => buka(p); sel(tr, '').appendChild(b); tb.appendChild(tr);
     });
-    h.appendChild(t); if (r.terhad) h.appendChild(el('div', 'Hanya 20 pertama dipaparkan. Perincikan carian.', 'nota'));
+    h.appendChild(t);
+    const bar = el('div', null, 'baris'); bar.style.margin = '6px 0';
+    const terpilih = () => Array.prototype.map.call(h.querySelectorAll('input[type=checkbox]:checked'), c => ({ tab: c.dataset.tab, noMaktab: c.dataset.mk }));
+    const boleh = PENGGUNA.peranan === 'Admin' || PENGGUNA.peranan === 'Kerani';
+    const cetak = (fn, label) => { const b = el('button', label, 'k2'); b.type = 'button'; b.style.flex = '0 0 auto'; b.onclick = () => { const it = terpilih(); if (!it.length) { ms('m-cari', 'Tandakan sekurang-kurangnya seorang pelajar.', 'ralat'); return; } rpc(fn, [T, it], x => { window.bukaCetak(x.html); if (x.tidakJumpa && x.tidakJumpa.length) ms('m-cari', 'Tidak dijumpai: ' + x.tidakJumpa.join(', '), 'ralat'); }, 'm-cari'); }; bar.appendChild(b); };
+    cetak('kadStaf', 'Cetak kad terpilih'); if (boleh) cetak('suratStaf', 'Cetak surat terpilih');
+    h.appendChild(bar); if (r.terhad) h.appendChild(el('div', 'Hanya 20 pertama dipaparkan. Perincikan carian.', 'nota'));
   }
   $s('s-cari').onclick = () => rpc('cariPelajarStaf', [T, $s('s-kata').value], papar, 'm-cari');
   $s('s-kata').onkeydown = e => { if (e.key === 'Enter') $s('s-cari').click(); };
 
   // Muat semula status + senarai bayaran pelajar yang sama selepas simpan/batal
   function muatSemula(p, pesan) {
-    rpc('cariPelajarStaf', [T, p.noMaktab], r => { const baru = r.hasil.find(x => x.noMaktab === p.noMaktab && x.tab === p.tab) || r.hasil[0]; if (baru) { papar(r); buka(baru); ms('m-cari', pesan, 'ok'); } }, 'm-cari');
+    rpc('cariPelajarStaf', [T, p.noMaktab], r => { const baru = r.hasil.find(x => x.noMaktab === p.noMaktab && x.tab === p.tab) || r.hasil[0]; if (baru) { papar(r); buka(baru, pesan); } }, 'm-cari');
   }
-  function buka(p) {
+  function buka(p, pesan) {
     PILIH = p; const b = $s('s-butir'); kosong(b);
     b.appendChild(el('h3', p.nama + ' · ' + p.noMaktab));
     b.appendChild(jadualStatus(p.status));
+    const cb = el('div', null, 'baris'); cb.style.margin = '6px 0';
+    const cetak1 = (fn, label) => { const x = el('button', label, 'k2'); x.type = 'button'; x.style.flex = '0 0 auto'; x.onclick = () => rpc(fn, [T, [{ tab: p.tab, noMaktab: p.noMaktab }]], r => window.bukaCetak(r.html), 'm-cari'); cb.appendChild(x); };
+    cetak1('kadStaf', 'Cetak kad'); if (PENGGUNA.peranan === 'Admin' || PENGGUNA.peranan === 'Kerani') cetak1('suratStaf', 'Cetak surat');
+    b.appendChild(cb);
     const sumber = $s('s-butir');
     rpc('bayaranPelajarStaf', [T, p.tab, p.noMaktab], r => {
       const boleh = PENGGUNA.peranan === 'Admin' || PENGGUNA.peranan === 'Kerani';
@@ -140,6 +150,7 @@ function parseCsv(teks) {
         sumber.appendChild(t);
       }
       if (boleh) borangManual(p, sumber);
+      if (pesan) ms('m-cari', pesan, 'ok');   // selepas senarai dimuat (rpc mengosongkan mesej sebelum memanggil kita)
     }, 'm-cari');
   }
   function borangManual(p, wadah) {

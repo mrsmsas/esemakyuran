@@ -174,7 +174,7 @@ function rekodBayaranManual(token, p) {
   if (!(sen > 0) || sen > 10000000) return fail_('Jumlah mesti lebih daripada 0 dan tidak melebihi RM100,000.');
   const tarikh = parseTarikh_(p.tarikh);
   if (!tarikh) return fail_('Tarikh bayaran tidak sah (dd/mm/yyyy).');
-  if (tarikh.getTime() > Date.now() + 24 * 3600 * 1000) return fail_('Tarikh bayaran tidak boleh pada masa hadapan.');
+  if (tarikh.getTime() > sekarang_().getTime() + 24 * 3600 * 1000) return fail_('Tarikh bayaran tidak boleh pada masa hadapan.');
   if (tarikh.getTime() <= akhirTarikhAsas_().getTime()) return fail_('Tarikh mesti selepas ' + fmtTarikh_(akhirTarikhAsas_()) + '. Bayaran sebelum itu sudah ada dalam Y/Q dan tidak akan dikira.');
   const f = cariPelajar_(String(p.tab || ''), p.noMaktab);
   if (!f) return fail_('Pelajar tidak dijumpai.');

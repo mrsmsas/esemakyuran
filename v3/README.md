@@ -10,8 +10,9 @@ Data kekal dalam Google Sheet (tab `F1`–`F5` susun atur sedia ada, `Admin`, `T
 | # | Skop | Status |
 |---|------|--------|
 | 1 | Asas: sambungan sheet, log masuk (staf & ibu bapa), peranan, suis akses ibu bapa, audit, ujian | **siap (draf untuk semakan)** |
-| 2 | Ibu bapa: semak status anak sendiri (surat PDF menyusul) | **siap (draf untuk semakan)** |
-| 3 | Kerani: rekod bayaran, muat naik fail transaksi (CSV), batal, carian; skrin staf | **siap (draf untuk semakan)** — cetak surat/kad menyusul |
+| 2 | Ibu bapa: semak status anak sendiri dan cetak surat notis | **siap (draf untuk semakan)** |
+| 3 | Kerani: rekod bayaran, muat naik fail transaksi (CSV), batal, carian; skrin staf | **siap (draf untuk semakan)** |
+| 3b | Surat notis (tunggal/berkelompok) dan Kad Rekod Bayaran (A4 landskap) | **siap (draf untuk semakan)** |
 | 4 | Bendahari: laporan; Admin: pelajar, tetapan, pengguna | belum |
 | 5 | Naik tingkatan dan pelancaran | belum |
 
@@ -49,14 +50,23 @@ Data kekal dalam Google Sheet (tab `F1`–`F5` susun atur sedia ada, `Admin`, `T
 - Had: 5,000 baris setiap muat naik. `LockService` digunakan untuk mengelak dua muat naik serentak menulis pendua.
 - Tidak diuji dalam Apps Script sebenar: `LockService`, had masa pelaksanaan untuk fail besar, dan paparan pada telefon.
 
+## Surat notis dan kad (`Surat.gs`)
+
+- Pelayan menghasilkan **HTML** (semua data sheet di-escape); pelayar memaparkannya dalam iframe dan **Cetak / Simpan PDF** melalui pelayar. Tiada penukar PDF Google, jadi tiada had saiz untuk cetakan berkelompok (maksimum 200 setiap cetakan).
+- **Surat**: wording kop surat v2 dikekalkan; jadual ringkas: Wang Caruman, Pendaftaran, Jumlah. Tarikh surat = hari ini; "sebelum …" boleh diubah dalam `Tetapan` → `TARIKH_AKHIR_BAYAR` (teks, lalai "1 Januari 2027"). Ibu bapa boleh cetak surat **anak sendiri sahaja** (`suratSaya`); Kerani/Admin boleh cetak surat terpilih (`suratStaf`).
+- **Kad**: A4 landskap, satu helaian setiap pelajar: maklumat pelajar, Y dan Q pada 14/12/2026, jadual Jan–Nov setiap tahun (bulan, tarikh bayaran, no. resit, jumlah, baki bulan), bayaran separa ditanda. Kerani/Admin/Bendahari boleh papar (`kadStaf`).
+- Logo dibaca dari Drive (`LOGO_FILE_ID`, `LOGO_JATA_FILE_ID` dalam `Config.gs`); jika tak dapat dicapai, surat keluar tanpa logo.
+- Belum diuji: pratonton cetakan dalam pelayar sebenar (susun atur halaman) dan logo dari Drive.
+
 ## Ujian
 
 ```bash
 node v3/test/auth.test.js       # 35 ujian log masuk, peranan, suis akses
 node v3/test/kewangan.test.js   # 51 ujian peraturan kewangan, peruntukan bulanan dan status ibu bapa
 node v3/test/bayaran.test.js    # 34 ujian muat naik, rekod manual, batal, carian
+node v3/test/surat.test.js      # 19 ujian surat dan kad
 node v3/test/csv.test.js        # penghurai CSV
-node v3/test/e2e.js             # 14 ujian pelayar (Playwright): Login.html + Staf.html sebenar
+node v3/test/e2e.js             # 16 ujian pelayar (Playwright): Login.html + Staf.html sebenar
 ```
 
 Yang **tidak** diuji secara automatik: paparan sebenar dalam pelayar, `HtmlService`, kebenaran OAuth dan penempatan (deploy) — semak sendiri pada sheet ujian.
@@ -64,6 +74,6 @@ Yang **tidak** diuji secara automatik: paparan sebenar dalam pelayar, `HtmlServi
 ## Pasang (sheet ujian sahaja)
 
 1. Buka projek Apps Script **baharu** yang terikat pada salinan ujian (jangan guna projek yang menunjuk ke sheet sebenar).
-2. Salin `Config.gs`, `Util.gs`, `Pelajar.gs`, `Kewangan.gs`, `Bayaran.gs`, `Auth.gs`, `Code.gs`, `Login.html`, `Staf.html`, `Stylesheet.html` dan `appsscript.json` (daripada folder `v3/`).
+2. Salin `Config.gs`, `Util.gs`, `Pelajar.gs`, `Kewangan.gs`, `Bayaran.gs`, `Surat.gs`, `Auth.gs`, `Code.gs`, `Login.html`, `Staf.html`, `Stylesheet.html` dan `appsscript.json` (daripada folder `v3/`).
 3. Dalam `Tetapan`, pastikan baris `AKSES_IBUBAPA` ada nilai `ON` untuk menguji ibu bapa; `OFF` untuk menutup.
 4. Deploy sebagai Web app (Execute as: Me).

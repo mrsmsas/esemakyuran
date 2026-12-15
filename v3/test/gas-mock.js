@@ -40,7 +40,7 @@ function createEnv() {
   };
   const ctx = vm.createContext(g);
   const dir = path.join(__dirname, '..');
-  const src = ['Config', 'Util', 'Pelajar', 'Kewangan', 'Bayaran', 'Auth', 'Code'].map(f => fs.readFileSync(path.join(dir, f + '.gs'), 'utf8')).join('\n;\n');
+  const src = ['Config', 'Util', 'Pelajar', 'Kewangan', 'Bayaran', 'Surat', 'Auth', 'Code'].map(f => fs.readFileSync(path.join(dir, f + '.gs'), 'utf8')).join('\n;\n');
   vm.runInContext(src, ctx, { filename: 'v3.gs' });
   const kini = new Date(2026, 11, 20, 10, 0, 0);   // masa sistem ujian (boleh diubah: env.setMasa(new Date(...)))
   g.__kini = kini; vm.runInContext('var __masa = new Date(2026, 11, 20, 10, 0, 0); sekarang_ = function () { return __masa; };', ctx);
