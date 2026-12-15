@@ -4,7 +4,7 @@
  ************************************************************/
 
 // ID spreadsheet. SEMASA = SALINAN UJIAN. Tukar ke ID sheet sebenar hanya semasa pelancaran.
-const SS_ID = "1-qejiM2L0rSTmbFwXklc11KL-RK6yYxVlWMBE3RejHk";
+const SS_ID = "16syAfyIy_bHGs6VXDVybkd3sMG_4XyqiIwfB-Poyi-E";
 
 const SHEET_ADMIN   = "Admin";          // pengguna sistem (nama, username, kata laluan [hash], peranan)
 const SHEET_LEJAR   = "Lejar";          // lejar bayaran (sumber tunggal bayaran)
