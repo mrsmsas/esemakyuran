@@ -398,13 +398,6 @@ function buildLetterBody_(student, imgs, tarikh, akhir) {
   const y  = student.yuran;
   const fmt = v => Number(v||0).toFixed(2);
 
-  const getTahun = lab => { const m=String(lab||'').match(/\d{4}/); return m?m[0]:String(lab||''); };
-  const labCR = student.labelTahunCaruman.map(getTahun);
-
-  const thTahun   = labCR.map(l=>`<th>${h_(l)}</th>`).join('');
-  const tdCaruman = y.tgrCaruman.map(v=>`<td>${fmt(v)}</td>`).join('');
-  const tdYuran   = y.tgrYuran.map(v=>`<td>${fmt(v)}</td>`).join('');
-
   const imgJata = imgs.jata ? `<img src="${imgs.jata}" style="height:65px;width:auto">` : '';
   const imgMrsm = imgs.mrsm ? `<img src="${imgs.mrsm}" style="height:38px;width:auto;margin-left:5px">` : '';
   const imgMara = imgs.mara ? `<img src="${imgs.mara}" style="height:38px;width:auto;margin-left:5px">` : '';
@@ -452,21 +445,23 @@ function buildLetterBody_(student, imgs, tarikh, akhir) {
 <table class="jadual">
   <thead>
     <tr>
-      <th rowspan="2">JENIS YURAN</th>
-      <th colspan="${labCR.length}">TUNGGAKAN BAYARAN UNTUK TAHUN BERIKUT (RM)</th>
-      <th rowspan="2">JUMLAH TUNGGAKAN (RM)</th>
+      <th>JENIS YURAN</th>
+      <th>JUMLAH TUNGGAKAN (RM)</th>
     </tr>
-    <tr>${thTahun}</tr>
   </thead>
   <tbody>
     <tr>
-      <td>Wang Caruman</td>${tdCaruman}
+      <td>Wang Caruman</td>
       <td class="jumlah">${fmt(y.jmlTgrCaruman)}</td>
     </tr>
     <tr>
-      <td>Pendaftaran</td>${tdYuran}
+      <td>Pendaftaran</td>
       <td class="jumlah">${fmt(y.jmlTgrYuran)}</td>
-    </tr>
+    </tr>${y.lebihan > 0 ? `
+    <tr>
+      <td>Lebihan Bayaran</td>
+      <td class="jumlah">${fmt(y.lebihan)}</td>
+    </tr>` : ''}
   </tbody>
 </table>
 

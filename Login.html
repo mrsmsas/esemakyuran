@@ -289,13 +289,11 @@
 
     // Jadual ringkas: tunggakan semasa, tunggakan tahun lalu, lebihan (jika ada), yuran pendaftaran
     const lebihanRow = y.lebihan > 0
-      ? `<tr><td>Lebihan Bayaran (Baki sehingga Nov 2026)</td><td class="jumlah">${RM(y.lebihan)}</td></tr>` : '';
+      ? `<tr><td>Lebihan Bayaran </td><td class="jumlah">${RM(y.lebihan)}</td></tr>` : '';
     $('jadualTunggakan').innerHTML = `
       <thead><tr><th style="min-width:230px">Jenis Yuran</th><th>Jumlah (RM)</th></tr></thead>
       <tbody>
-        <tr><td>Tunggakan Wang Caruman 2026</td><td class="jumlah">${RM(y.tgrSemasa)}</td></tr>
-        <tr><td>Tunggakan tahun lalu</td><td class="jumlah">${RM(y.tgrTahunLalu)}</td></tr>
-        <tr><td><b>Jumlah Tunggakan Wang Caruman</b></td><td class="jumlah"><b>${RM(y.jmlTgrCaruman)}</b></td></tr>
+        <tr><td>Jumlah Tunggakan Wang Caruman</td><td class="jumlah">${RM(y.jmlTgrCaruman)}</td></tr>
         ${lebihanRow}
         <tr><td>Yuran Pendaftaran</td><td class="jumlah">${RM(y.jmlTgrYuran)}</td></tr>
       </tbody>`;
