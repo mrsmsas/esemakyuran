@@ -124,6 +124,63 @@ window.google.script.run=(function(){const mk=(ok,ko)=>new Proxy({}, {get:(t,f)=
     });
     await p.close();
   }
+
+  console.log('\n[Pelayar: peringkat 4 - admin]');
+  {
+    const p = await halaman();
+    await p.click('#t-staf'); await p.fill('#user', 'admin1'); await p.fill('#pass', 'kataLamaTeksBiasa'); await p.click('#f-staf button.utama');
+    await p.waitForSelector('#staf', { state: 'visible' });
+    await ok('Admin nampak semua tab; Senarai pelajar memaparkan jumlah dan boleh ditapis', async () => {
+      for (const t of ['senarai', 'laporan', 'baharu', 'pengguna', 'tetapan', 'akaun']) assert.ok(await p.locator('#s-t' + t).isVisible(), t);
+      await p.click('#s-tsenarai'); await p.selectOption('#f-tg', 'semua'); await p.click('#p-senarai button.utama'); await p.waitForSelector('#p-senarai table');
+      assert.ok(/2 pelajar/.test(await p.locator('#p-senarai .nota').first().innerText()));
+      await p.fill('#f-kt', 'ali bin'); await p.click('#p-senarai button.utama'); await p.waitForTimeout(300); const tt = await p.locator('#p-senarai .nota').first().innerText(); assert.ok(/^1 pelajar/.test(tt), tt);
+    });
+    await ok('Laporan memaparkan jadual tingkatan', async () => { await p.click('#s-tlaporan'); await p.waitForSelector('#p-laporan table'); assert.ok(/JUMLAH/.test(await p.locator('#p-laporan').innerText())); });
+    await ok('Pelajar baharu: ditambah dan muncul dalam senarai', async () => {
+      await p.click('#s-tbaharu'); await p.selectOption('#b-tab', 'F1'); await p.fill('#b-nama', 'ZAKI BIN UJIAN'); await p.fill('#b-kp', '110909090909'); await p.fill('#b-mk', 'M0999'); await p.fill('#b-ak', '999'); await p.fill('#b-kelas', '1 A'); await p.fill('#b-guru', 'Guru X'); await p.fill('#b-kadar', '80');
+      await p.click('#p-baharu button.utama'); await p.waitForFunction(() => /ditambah/.test(document.getElementById('m-baharu').textContent));
+      assert.ok(env.call('cariPelajarStaf', env.call('loginStaf', 'admin1', 'kataLamaTeksBiasa').token, 'zaki').hasil.length === 1);
+    });
+    await ok('Pengguna: tambah pengguna baharu dan senarai dikemas kini', async () => {
+      await p.click('#s-tpengguna'); await p.waitForSelector('#p-pengguna table'); await p.fill('#u-nama', 'Kerani Dua'); await p.fill('#u-user', 'kerani2'); await p.selectOption('#u-per', 'Kerani'); await p.fill('#u-pw', 'kerani-dua-pass');
+      await p.click('#p-pengguna button.utama'); await p.waitForFunction(() => /kerani2/.test(document.querySelector('#p-pengguna table').textContent));
+      assert.strictEqual(env.call('loginStaf', 'kerani2', 'kerani-dua-pass').success, true);
+    });
+    await ok('Tetapan: tarikh asas tidak boleh diubah tanpa pengesahan', async () => {
+      await p.click('#s-ttetapan'); await p.waitForFunction(() => document.getElementById('t-asas').value === '14/12/2026');
+      await p.fill('#t-asas', '15/12/2026'); await p.click('#p-tetapan button.utama'); await p.waitForFunction(() => document.getElementById('m-tetapan').textContent.length > 0);
+      assert.ok(/ralat|sahkan|pengesahan|faham/i.test(await p.locator('#m-tetapan').innerText()), await p.locator('#m-tetapan').innerText());
+      await p.fill('#t-asas', '14/12/2026'); await p.fill('#t-bulan', '10'); await p.click('#p-tetapan button.utama'); await p.waitForFunction(() => /disimpan|berjaya|dikemas/i.test(document.getElementById('m-tetapan').textContent));
+      await p.fill('#t-bulan', '11'); await p.click('#p-tetapan button.utama'); await p.waitForFunction(() => /disimpan|berjaya|dikemas/i.test(document.getElementById('m-tetapan').textContent));
+    });
+    await ok('Akaun: tukar kata laluan menamatkan sesi lama, sesi ini kekal sah', async () => {
+      await p.click('#s-takaun'); await p.fill('#a-lama', 'kataLamaTeksBiasa'); await p.fill('#a-baru', 'KataBaharu-12345'); await p.click('#p-akaun button.utama');
+      await p.waitForFunction(() => /ditukar/.test(document.getElementById('m-akaun').textContent));
+      assert.strictEqual(env.call('loginStaf', 'admin1', 'KataBaharu-12345').success, true);
+      await p.click('#s-tsenarai'); await p.click('#p-senarai button.utama'); await p.waitForSelector('#p-senarai table');
+    });
+    await ok('Tiada ralat JavaScript', async () => assert.deepStrictEqual(p.ralatJs, []));
+    await p.close();
+  }
+  console.log('\n[Pelayar: peringkat 4 - kerani & bendahari]');
+  {
+    const p = await halaman();
+    await p.click('#t-staf'); await p.fill('#user', 'kerani1'); await p.fill('#pass', 'kerani-pass-1'); await p.click('#f-staf button.utama'); await p.waitForSelector('#staf', { state: 'visible' });
+    await ok('Kerani: tiada tab Laporan/Pengguna/Tetapan/Pelajar baharu', async () => { for (const t of ['laporan', 'baharu', 'pengguna', 'tetapan']) assert.ok(!(await p.locator('#s-t' + t).isVisible()), t); assert.ok(await p.locator('#s-tsenarai').isVisible()); });
+    await ok('Kerani: pilih pelajar dan cetak kad dari Senarai', async () => {
+      await p.click('#s-tsenarai'); await p.selectOption('#f-tg', 'semua'); await p.click('#p-senarai button.utama'); await p.waitForSelector('#p-senarai table input[type=checkbox]');
+      await p.locator('#p-senarai table input[type=checkbox]').first().check(); await p.click('text=Cetak kad terpilih'); await p.waitForSelector('#lapisan-cetak iframe');
+    });
+    await p.close();
+    const q = await halaman();
+    await q.click('#t-staf'); await q.fill('#user', 'bendahari1'); await q.fill('#pass', 'bendahari-pass-1'); await q.click('#f-staf button.utama'); await q.waitForSelector('#staf', { state: 'visible' });
+    await ok('Bendahari: nampak Laporan, tiada Pengguna/Tetapan; tiada butang cetak surat', async () => {
+      assert.ok(await q.locator('#s-tlaporan').isVisible()); assert.ok(!(await q.locator('#s-tpengguna').isVisible())); assert.ok(!(await q.locator('#s-ttetapan').isVisible()));
+      await q.click('#s-tsenarai'); assert.strictEqual(await q.locator('text=Cetak surat terpilih').count(), 0);
+    });
+    await q.close();
+  }
   await browser.close();
   console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal'); process.exit(gagal ? 1 : 0);
 })();

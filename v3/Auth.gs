@@ -31,9 +31,12 @@ function dapatSesi_(awalan, token) {
   return raw ? JSON.parse(raw) : null;
 }
 // Staf: wajib sesi sah dan peranan dibenarkan. Dikuatkuasakan di pelayan.
+function versiPengguna_(username) { return CacheService.getScriptCache().get('ver_' + String(username).toLowerCase()) || ''; }
+// Tamatkan semua sesi sedia ada bagi pengguna ini (selepas padam / tukar peranan / tukar kata laluan)
+function tamatSesiPengguna_(username) { CacheService.getScriptCache().put('ver_' + String(username).toLowerCase(), Utilities.getUuid(), 21600); }
 function wajibStaf_(token, peranan) {
   const s = dapatSesi_('stf_', token);
-  if (!s) throw new Error('Sesi tamat atau tidak sah. Sila log masuk semula.');
+  if (!s || (s.ver || '') !== versiPengguna_(s.username)) throw new Error('Sesi tamat atau tidak sah. Sila log masuk semula.');
   if (peranan && peranan.indexOf(s.peranan) < 0) throw new Error('Anda tiada kebenaran untuk tindakan ini.');
   return s;
 }
@@ -89,7 +92,7 @@ function loginStaf(username, password) {
   if (u && semakKataLaluan_(u.simpanan, password)) {
     CacheService.getScriptCache().remove(kunci);
     if (!sudahHash_(u.simpanan)) p.sheet.getRange(u.rowIndex, 3).setValue(buatHash_(password));
-    const sesi = { nama:u.nama, username:u.username, peranan:u.peranan };
+    const sesi = { nama:u.nama, username:u.username, peranan:u.peranan, ver:versiPengguna_(u.username) };
     audit_(u.username, 'LOG_MASUK_STAF', u.username, '', '');
     return { success:true, role:'staf', token:buatSesi_('stf_', sesi, SESSION_TTL_STAF), pengguna:sesi };
   }
@@ -125,7 +128,7 @@ function loginIbuBapa(tab, noMaktab, noKp) {
 // ---------- Sesi: semak & keluar ----------
 function semakSesi(token) {
   const s = dapatSesi_('stf_', token);
-  if (s) return { success:true, role:'staf', pengguna:s };
+  if (s && (s.ver || '') === versiPengguna_(s.username)) return { success:true, role:'staf', pengguna:s };
   const p = dapatSesi_('par_', token);
   if (p && aksesIbubapaAktif_()) return { success:true, role:'ibubapa' };
   return fail_('Sesi tamat. Sila log masuk semula.');
@@ -143,8 +146,10 @@ function tukarKataLaluan(token, lama, baru) {
   const u = p && p.list.find(x => x.username === s.username);
   if (!u || !semakKataLaluan_(u.simpanan, String(lama || ''))) return fail_('Kata laluan semasa salah.');
   p.sheet.getRange(u.rowIndex, 3).setValue(buatHash_(baru));
+  tamatSesiPengguna_(s.username);   // semua sesi lama (termasuk peranti lain) tamat
   audit_(s.username, 'TUKAR_KATA_LALUAN', s.username, '', '');
-  return { success:true, message:'Kata laluan telah ditukar.' };
+  const sesi = { nama:u.nama, username:u.username, peranan:u.peranan, ver:versiPengguna_(u.username) };
+  return { success:true, message:'Kata laluan telah ditukar.', token:buatSesi_('stf_', sesi, SESSION_TTL_STAF) };
 }
 
 // ---------- Suis akses ibu bapa (Admin sahaja) ----------

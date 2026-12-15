@@ -13,7 +13,7 @@ Data kekal dalam Google Sheet (tab `F1`–`F5` susun atur sedia ada, `Admin`, `T
 | 2 | Ibu bapa: semak status anak sendiri dan cetak surat notis | **siap (draf untuk semakan)** |
 | 3 | Kerani: rekod bayaran, muat naik fail transaksi (CSV), batal, carian; skrin staf | **siap (draf untuk semakan)** |
 | 3b | Surat notis (tunggal/berkelompok) dan Kad Rekod Bayaran (A4 landskap) | **siap (draf untuk semakan)** |
-| 4 | Bendahari: laporan; Admin: pelajar, tetapan, pengguna | belum |
+| 4 | Senarai pelajar (tapis/cetak/CSV), tetapkan K, laporan (Bendahari/Admin), pelajar baharu, pengguna, tetapan, tukar kata laluan | **siap (draf untuk semakan)** |
 | 5 | Naik tingkatan dan pelancaran | belum |
 
 ## Peringkat 1 — apa yang ada
@@ -58,6 +58,17 @@ Data kekal dalam Google Sheet (tab `F1`–`F5` susun atur sedia ada, `Admin`, `T
 - Logo dibaca dari Drive (`LOGO_FILE_ID`, `LOGO_JATA_FILE_ID` dalam `Config.gs`); jika tak dapat dicapai, surat keluar tanpa logo.
 - Belum diuji: pratonton cetakan dalam pelayar sebenar (susun atur halaman) dan logo dari Drive.
 
+## Peringkat 4 — pengurusan (`Pelajar.gs`, `Laporan.gs`, `Pengurusan.gs`, `Staf2.html`)
+
+- **Senarai pelajar**: tapis tingkatan/kelas/homeroom/tunggakan/jenis/minimum/carian, susun, halaman; cetak kad (semua peranan staf) dan surat (Admin/Kerani, termasuk "semua yang sepadan", maksimum 200); muat turun CSV (sel dilindungi daripada formula injection).
+- **Kadar K**: Admin/Kerani tetapkan melalui senarai pilihan (`Tetapan` → `PILIHAN_KADAR`, kosong = 0–1000). Sel sheet ditulis dan disemak semula; penapis sheet dibuka sementara dan dipulihkan.
+- **Laporan** (Admin/Bendahari): tunggakan setiap tingkatan, kutipan mengikut bulan selepas tarikh asas, bilangan dibatalkan, muat naik terkini (Admin boleh batal kumpulan).
+- **Pelajar baharu** (Admin): disisip selepas pelajar terakhir tab; Y=0, Q=yuran awal; No. Maktab/KP mesti unik.
+- **Pengguna** (Admin): tambah/ubah/padam; tidak boleh padam diri sendiri atau Admin terakhir; tukar kata laluan/peranan menamatkan sesi pengguna itu.
+- **Tetapan** (Admin): bilangan bulan, tarikh akhir bayar, pilihan K; tarikh asas hanya boleh diubah dengan kotak pengesahan.
+- **Akaun**: tukar kata laluan sendiri (sesi lain ditamatkan).
+- Belum diuji: `insertRowsAfter` pada sheet sebenar, masa pelaksanaan Apps Script untuk sheet besar.
+
 ## Ujian
 
 ```bash
@@ -66,7 +77,8 @@ node v3/test/kewangan.test.js   # 51 ujian peraturan kewangan, peruntukan bulana
 node v3/test/bayaran.test.js    # 34 ujian muat naik, rekod manual, batal, carian
 node v3/test/surat.test.js      # 19 ujian surat dan kad
 node v3/test/csv.test.js        # penghurai CSV
-node v3/test/e2e.js             # 16 ujian pelayar (Playwright): Login.html + Staf.html sebenar
+node v3/test/pengurusan.test.js # 37 ujian senarai, K, pelajar baharu, laporan, pengguna, tetapan
+node v3/test/e2e.js             # 26 ujian pelayar (Playwright): Login.html + Staf.html + Staf2.html sebenar
 ```
 
 Yang **tidak** diuji secara automatik: paparan sebenar dalam pelayar, `HtmlService`, kebenaran OAuth dan penempatan (deploy) — semak sendiri pada sheet ujian.
@@ -74,6 +86,6 @@ Yang **tidak** diuji secara automatik: paparan sebenar dalam pelayar, `HtmlServi
 ## Pasang (sheet ujian sahaja)
 
 1. Buka projek Apps Script **baharu** yang terikat pada salinan ujian (jangan guna projek yang menunjuk ke sheet sebenar).
-2. Salin `Config.gs`, `Util.gs`, `Pelajar.gs`, `Kewangan.gs`, `Bayaran.gs`, `Surat.gs`, `Auth.gs`, `Code.gs`, `Login.html`, `Staf.html`, `Stylesheet.html` dan `appsscript.json` (daripada folder `v3/`).
+2. Salin `Config.gs`, `Util.gs`, `Pelajar.gs`, `Kewangan.gs`, `Bayaran.gs`, `Surat.gs`, `Laporan.gs`, `Pengurusan.gs`, `Auth.gs`, `Code.gs`, `Login.html`, `Staf.html`, `Staf2.html`, `Stylesheet.html` dan `appsscript.json` (daripada folder `v3/`).
 3. Dalam `Tetapan`, pastikan baris `AKSES_IBUBAPA` ada nilai `ON` untuk menguji ibu bapa; `OFF` untuk menutup.
 4. Deploy sebagai Web app (Execute as: Me).

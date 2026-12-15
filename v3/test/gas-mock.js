@@ -5,9 +5,11 @@ class Range {
   constructor(sh, r, c, nr, nc) { Object.assign(this, { sh, r, c, nr, nc }); }
   getValues() { const o = []; for (let i = 0; i < this.nr; i++) { const row = []; for (let j = 0; j < this.nc; j++) { const v = (this.sh.v[this.r - 1 + i] || [])[this.c - 1 + j]; row.push(v === undefined ? '' : v); } o.push(row); } return o; }
   getValue() { return this.getValues()[0][0]; }
+  getColumn() { return this.c; } getNumColumns() { return this.nc; } getRow() { return this.r; }
   setValues(a) { a.forEach((row, i) => row.forEach((x, j) => new Range(this.sh, this.r + i, this.c + j, 1, 1).setValue(x))); return this; }
   setNumberFormat() { return this; }
-  setValue(x) { const R = this.r - 1, C = this.c - 1; while (this.sh.v.length <= R) this.sh.v.push([]); const row = this.sh.v[R]; while (row.length < C) row.push(''); row[C] = x; return this; }
+  setValue(x) { const R = this.r - 1, C = this.c - 1; if (this.sh._tersembunyi && this.sh._tersembunyi(R)) return this;   // baris tersembunyi oleh penapis: tulisan hilang senyap (seperti Sheets sebenar)
+    while (this.sh.v.length <= R) this.sh.v.push([]); const row = this.sh.v[R]; while (row.length < C) row.push(''); row[C] = x; return this; }
 }
 class Sheet {
   constructor(name) { this.name = name; this.v = []; }
@@ -17,7 +19,19 @@ class Sheet {
   getDataRange() { const w = Math.max(1, ...this.v.map(r => r.length)); return new Range(this, 1, 1, Math.max(1, this.v.length), w); }
   getRange(r, c, nr = 1, nc = 1) { return new Range(this, r, c, nr, nc); }
   appendRow(a) { this.v.push(a.slice()); }
+  insertRowsAfter(r, k) { for (let i = 0; i < k; i++) this.v.splice(r, 0, []); return this; }
+  deleteRow(r) { this.v.splice(r - 1, 1); }
+  getFilter() { return this.filter || null; }
+  _tersembunyi(R) { if (!this.filter || R < 1) return false; const row = this.v[R] || []; return Object.keys(this.filter.k).some(c => this.filter.k[c].getHiddenValues().indexOf(String(row[c - 1])) > -1); }
 }
+class Filter {
+  constructor(sh, nc) { this.sh = sh; this.nc = nc; this.k = {}; }
+  getRange() { return new Range(this.sh, 1, 1, Math.max(1, this.sh.getLastRow()), this.nc); }
+  getColumnFilterCriteria(c) { return this.k[c] || null; }
+  removeColumnFilterCriteria(c) { delete this.k[c]; return this; }
+  setColumnFilterCriteria(c, cr) { this.k[c] = cr; return this; }
+}
+const penapisNama = (sh, nama) => { const f = new Filter(sh, 26); f.k[1] = { getHiddenValues: () => nama.slice() }; sh.filter = f; return f; };
 class Spreadsheet {
   constructor() { this.sheets = []; }
   getSheets() { return this.sheets; }
@@ -40,7 +54,7 @@ function createEnv() {
   };
   const ctx = vm.createContext(g);
   const dir = path.join(__dirname, '..');
-  const src = ['Config', 'Util', 'Pelajar', 'Kewangan', 'Bayaran', 'Surat', 'Auth', 'Code'].map(f => fs.readFileSync(path.join(dir, f + '.gs'), 'utf8')).join('\n;\n');
+  const src = ['Config', 'Util', 'Pelajar', 'Kewangan', 'Bayaran', 'Surat', 'Laporan', 'Pengurusan', 'Auth', 'Code'].map(f => fs.readFileSync(path.join(dir, f + '.gs'), 'utf8')).join('\n;\n');
   vm.runInContext(src, ctx, { filename: 'v3.gs' });
   const kini = new Date(2026, 11, 20, 10, 0, 0);   // masa sistem ujian (boleh diubah: env.setMasa(new Date(...)))
   g.__kini = kini; vm.runInContext('var __masa = new Date(2026, 11, 20, 10, 0, 0); sekarang_ = function () { return __masa; };', ctx);
@@ -71,4 +85,4 @@ function bina(opts = {}) {
   return env;
 }
 
-module.exports = { createEnv, bina };
+module.exports = { createEnv, bina, penapisNama };

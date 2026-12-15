@@ -30,7 +30,8 @@ function bacaBayaranMap_() {
     const r = v[i];
     const status = String(r[BYR.STATUS - 1]).trim().toUpperCase(), ruj = String(r[BYR.RUJUKAN - 1] || '').trim(), mk = normMaktab_(r[BYR.NO_MAKTAB - 1]);
     const b = { id:String(r[BYR.ID - 1]), rowIndex:i + 1, rujukan:ruj, tarikh:parseTarikh_(r[BYR.TARIKH_BAYAR - 1]), jenis:String(r[BYR.JENIS - 1] || '').trim().toUpperCase(),
-                sen:sen_(r[BYR.JUMLAH - 1]), status, noMaktab:mk, kumpulan:String(r[BYR.KUMPULAN - 1] || ''), sumber:String(r[BYR.SUMBER - 1] || ''), catatan:String(r[BYR.CATATAN - 1] || '') };
+                sen:sen_(r[BYR.JUMLAH - 1]), status, noMaktab:mk, kumpulan:String(r[BYR.KUMPULAN - 1] || ''), sumber:String(r[BYR.SUMBER - 1] || ''), catatan:String(r[BYR.CATATAN - 1] || ''),
+                oleh:String(r[BYR.OLEH - 1] || ''), rekod:parseTarikh_(r[BYR.TARIKH_REKOD - 1]) };
     out.baris.push(b);
     if (ruj) (out.rujukan[ruj] = out.rujukan[ruj] || []).push(status);
     if (status === STATUS_AKTIF && mk) (out.aktif[mk] = out.aktif[mk] || []).push(b);

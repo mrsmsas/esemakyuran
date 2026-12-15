@@ -139,8 +139,8 @@ console.log('\n[Pelayar tidak boleh memanggil fungsi dalaman]');
 test('Semua fungsi pembantu berakhir dengan "_" (tidak didedahkan kepada google.script.run)', () => {
   const fs = require('fs'), path = require('path');
   const awam = [];
-  ['Config', 'Util', 'Pelajar', 'Kewangan', 'Bayaran', 'Surat', 'Auth', 'Code'].forEach(f => { (fs.readFileSync(path.join(__dirname, '..', f + '.gs'), 'utf8').match(/^function\s+(\w+)/gm) || []).forEach(m => awam.push(m.replace(/^function\s+/, ''))); });
-  const dibenar = ['doGet', 'include', 'senaraiTingkatan', 'loginStaf', 'loginIbuBapa', 'semakSesi', 'logout', 'tukarKataLaluan', 'tetapAksesIbuBapa', 'statusSaya', 'pratontonMuatNaik', 'simpanMuatNaik', 'rekodBayaranManual', 'batalBayaran', 'batalMuatNaik', 'cariPelajarStaf', 'bayaranPelajarStaf', 'suratSaya', 'suratStaf', 'kadStaf'];
+  ['Config', 'Util', 'Pelajar', 'Kewangan', 'Bayaran', 'Surat', 'Laporan', 'Pengurusan', 'Auth', 'Code'].forEach(f => { (fs.readFileSync(path.join(__dirname, '..', f + '.gs'), 'utf8').match(/^function\s+(\w+)/gm) || []).forEach(m => awam.push(m.replace(/^function\s+/, ''))); });
+  const dibenar = ['doGet', 'include', 'senaraiTingkatan', 'loginStaf', 'loginIbuBapa', 'semakSesi', 'logout', 'tukarKataLaluan', 'tetapAksesIbuBapa', 'statusSaya', 'pratontonMuatNaik', 'simpanMuatNaik', 'rekodBayaranManual', 'batalBayaran', 'batalMuatNaik', 'cariPelajarStaf', 'bayaranPelajarStaf', 'suratSaya', 'suratStaf', 'kadStaf', 'senaraiPelajar', 'tetapKadar', 'tambahPelajar', 'laporanRingkas', 'senaraiPengguna', 'simpanPengguna', 'padamPengguna', 'getTetapan', 'simpanTetapan'];
   const lebih = awam.filter(x => !/_$/.test(x) && dibenar.indexOf(x) < 0);
   assert.deepStrictEqual(lebih, [], 'fungsi awam tidak dijangka: ' + lebih.join(', '));
 });

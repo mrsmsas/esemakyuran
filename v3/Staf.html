@@ -14,9 +14,9 @@ button.k2.merah{border-color:#b3261e;color:#b3261e}button.k2:disabled{opacity:.5
 <div id="staf" style="display:none">
   <div class="bar"><span id="s-nama"></span><button id="s-keluar" type="button">Log keluar</button></div>
   <div class="tab" id="s-tab">
-    <button type="button" data-p="cari" class="aktif">Cari pelajar</button>
-    <button type="button" data-p="muat" id="s-tmuat">Muat naik bayaran</button>
-    <button type="button" data-p="akses" id="s-takses">Akses ibu bapa</button>
+    <button type="button" data-p="cari" class="aktif" data-peranan="">Cari pelajar</button>
+    <button type="button" data-p="muat" id="s-tmuat" data-peranan="Admin,Kerani">Muat naik bayaran</button>
+    <button type="button" data-p="akses" id="s-takses" data-peranan="Admin">Akses ibu bapa</button>
   </div>
 
   <div class="panel" id="p-cari">
@@ -74,9 +74,14 @@ function parseCsv(teks) {
     google.script.run.withSuccessHandler(r => { if (r && r.success) { ms(idMs, ''); bila(r); } else ms(idMs, (r && r.message) || 'Ralat.', 'ralat'); })
       .withFailureHandler(() => ms(idMs, 'Ralat sistem. Sila cuba lagi.', 'ralat'))[fn].apply(null, args);
   }
+  const DAFTAR = {};   // tab tambahan: { id: { bina, siap } } (didaftarkan oleh Staf2.html)
   function panel(nama) {
-    ['cari', 'muat', 'akses'].forEach(p => { $s('p-' + p).style.display = p === nama ? 'block' : 'none'; });
-    Array.prototype.forEach.call($s('s-tab').children, b => b.classList.toggle('aktif', b.dataset.p === nama));
+    Array.prototype.forEach.call($s('s-tab').children, b => { const sah = b.dataset.p === nama; b.classList.toggle('aktif', sah); $s('p-' + b.dataset.p).style.display = sah ? 'block' : 'none'; });
+    const d = DAFTAR[nama]; if (d && !d.siap) { d.siap = true; d.bina($s('p-' + nama)); }
+  }
+  function daftar(o) {
+    const b = el('button', o.label); b.type = 'button'; b.dataset.p = o.id; b.dataset.peranan = (o.peranan || []).join(','); b.id = 's-t' + o.id; b.onclick = () => panel(o.id); $s('s-tab').appendChild(b);
+    const d = el('div', null, 'panel'); d.id = 'p-' + o.id; d.style.display = 'none'; $s('staf').appendChild(d); DAFTAR[o.id] = { bina: o.bina, siap: false };
   }
 
   window.mulaStaf = function (token, pengguna) {
@@ -84,9 +89,9 @@ function parseCsv(teks) {
     ['f-ibu', 'f-staf'].forEach(i => { $s(i).style.display = 'none'; }); document.querySelector('.tab').style.display = 'none'; $s('selamat').style.display = 'none';
     document.querySelector('.kad').classList.add('lebar'); $s('staf').style.display = 'block';
     $s('s-nama').textContent = pengguna.nama + ' (' + pengguna.peranan + ')';
-    const boleh = pengguna.peranan === 'Admin' || pengguna.peranan === 'Kerani';
-    $s('s-tmuat').style.display = boleh ? '' : 'none'; $s('s-takses').style.display = pengguna.peranan === 'Admin' ? '' : 'none';
+    Array.prototype.forEach.call($s('s-tab').children, b => { const p = b.dataset.peranan; b.style.display = (!p || p.split(',').indexOf(pengguna.peranan) > -1) ? '' : 'none'; });
   };
+  window.S = { el, sel, kosong, ms, rpc, wangS, daftar, panel, token: () => T, tetapToken: t => { T = t; }, pengguna: () => PENGGUNA };
   $s('s-keluar').onclick = () => { google.script.run.logout(T); location.reload(); };
   Array.prototype.forEach.call($s('s-tab').children, b => { b.onclick = () => panel(b.dataset.p); });
 

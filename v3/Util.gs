@@ -46,3 +46,30 @@ function audit_(oleh, tindakan, rujukan, sebelum, selepas) {
   const j = v => (v == null || v === '') ? '' : (typeof v === 'string' ? v : JSON.stringify(v));
   sh.appendRow([new Date(), oleh, tindakan, rujukan, j(sebelum), j(selepas)]);
 }
+
+// ---------- Penapis (filter) pada tab pelajar ----------
+// Google Sheets TIDAK menulis ke baris yang disembunyikan oleh penapis. Sheet sebenar ada penapis pada lajur NAMA
+// yang menyembunyikan ramai pelajar, jadi tulisan boleh hilang senyap. Buang kriteria sementara, jalankan kerja, pulihkan.
+function tanpaPenapis_(fn) {
+  const simpan = [];
+  try {
+    ACTIVE_TABS.forEach(t => {
+      const sh = ss_().getSheetByName(t), fl = sh && sh.getFilter && sh.getFilter();
+      if (!fl) return;
+      const c0 = fl.getRange().getColumn(), nc = fl.getRange().getNumColumns(), k = [];
+      for (let c = c0; c < c0 + nc; c++) { const cr = fl.getColumnFilterCriteria(c); if (cr) { k.push([c, cr]); fl.removeColumnFilterCriteria(c); } }
+      if (k.length) simpan.push([fl, k]);
+    });
+    return fn();
+  } finally {
+    simpan.forEach(([fl, k]) => k.forEach(([c, cr]) => { try { fl.setColumnFilterCriteria(c, cr); } catch (e) { /* biar tanpa penapis jika gagal dipulihkan */ } }));
+  }
+}
+
+// Senarai pilihan kadar caruman sebulan (Tetapan PILIHAN_KADAR, cth. "0,60,80,100"). Kosong = sebarang nilai 0–1000.
+function parsePilihanKadar_(v) {
+  const out = [];
+  String(v == null ? '' : v).split(/[,;\s]+/).forEach(x => { if (x === '') return; const f = parseFloat(x); if (!isNaN(f) && f >= 0 && f <= 1000 && out.indexOf(Math.round(f * 100) / 100) < 0) out.push(Math.round(f * 100) / 100); });
+  return out.sort((a, b) => a - b);
+}
+function pilihanKadar_() { return parsePilihanKadar_(getSetting_('PILIHAN_KADAR', '')); }
