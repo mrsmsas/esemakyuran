@@ -76,6 +76,12 @@
       <div class="grid-3" id="maklumatDiriBox" style="margin-top:14px"></div>
     </div>
 
+    <!-- KAD D: REKOD BAYARAN -->
+    <div class="card">
+      <h2>Rekod Bayaran</h2>
+      <div style="overflow-x:auto"><table id="jadualRekod" class="tbl-tunggakan"></table></div>
+    </div>
+
     <!-- KAD C: JADUAL TUNGGAKAN -->
     <div class="card">
       <h2>Ringkasan Tunggakan Bayaran</h2>
@@ -276,6 +282,7 @@
   // ---- RENDER DASHBOARD IBU BAPA ----
   function renderParent(s) {
     const md=s.maklumatDiri, y=s.yuran;
+    renderRekod(s.rekod);
 
     // Maklumat Diri (grid 3 kolum)
     $('maklumatDiriBox').innerHTML = [
@@ -297,6 +304,20 @@
         ${lebihanRow}
         <tr><td>Yuran Pendaftaran</td><td class="jumlah">${RM(y.jmlTgrYuran)}</td></tr>
       </tbody>`;
+  }
+
+  function renderRekod(list) {
+    list = list || [];
+    if (!list.length) { $('jadualRekod').innerHTML = '<tbody><tr><td>Tiada rekod bayaran.</td></tr></tbody>'; return; }
+    const byYear = {};
+    list.forEach(r => (byYear[r.tahun||'-'] = byYear[r.tahun||'-'] || []).push(r));
+    let html = '<thead><tr><th>Tarikh</th><th>Jenis</th><th>Jumlah (RM)</th></tr></thead><tbody>';
+    Object.keys(byYear).sort().reverse().forEach(t => {
+      const jml = byYear[t].reduce((a,r)=>a+Number(r.jumlah||0),0);
+      html += `<tr><td colspan="2"><b>Tahun ${esc(String(t))}</b></td><td class="jumlah"><b>${RM(jml)}</b></td></tr>`;
+      byYear[t].forEach(r => { html += `<tr><td>${esc(r.tarikh)}</td><td>${esc(r.jenis)}</td><td class="jumlah">${RM(r.jumlah)}</td></tr>`; });
+    });
+    $('jadualRekod').innerHTML = html + '</tbody>';
   }
 
   function fld(label, value) {

@@ -7,6 +7,7 @@
 const SS_ID       = "10qOiqPFwkYkHk60zYb_wRv2Bo79HEEKz7iTGIcBf_1k";
 const SHEET_ADMIN = "Admin";
 const SHEET_LOG   = "Log Transaksi";
+const SHEET_LEJAR = "Lejar";   // rekod bayaran (ID, Tarikh, Nama, No. Maktab, Tab, Jenis, Slot, Jumlah, Catatan, Oleh, Status, Tarikh Batal)
 
 const SHEET_TINGKATAN = {
   F1: 'f1', F2: 'f2', F3: 'f3', F4: 'f4', F5: 'f5'
@@ -78,11 +79,55 @@ function loginParent(sheetName, idInput) {
     };
 
     const row = sheet.getRange(rowIndex, 1, 1, LAST_COL).getValues()[0];
-    return { success:true, role:'parent', student: mapRow(row, rowIndex, sheetName, headers) };
+    const student = mapRow(row, rowIndex, sheetName, headers);
+    student.rekod = getRekodBayaran_(student.maklumatDiri.noMaktab);
+    return { success:true, role:'parent', student: student };
 
   } catch(err) {
     return { success:false, message:'Ralat sistem: '+err.message };
   }
+}
+
+// ============ REKOD BAYARAN (LEJAR) ============
+const JENIS_LABEL = {
+  CARUMAN_SEMASA:'Wang Caruman', CARUMAN_2026:'Wang Caruman',
+  TGR_CARUMAN:'Tunggakan Wang Caruman', TGR_YURAN:'Tunggakan Yuran Pendaftaran'
+};
+function parseTarikh_(v) {
+  if (v instanceof Date) return v;
+  const m = String(v||'').match(/(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})/);
+  return m ? new Date(Number(m[3]), Number(m[2])-1, Number(m[1])) : null;
+}
+// Rekod bayaran aktif seorang pelajar (baru dahulu). Catatan dalaman tidak didedahkan.
+function getRekodBayaran_(noMaktab) {
+  noMaktab = String(noMaktab||'').trim().toUpperCase();
+  const sh = SpreadsheetApp.openById(SS_ID).getSheetByName(SHEET_LEJAR);
+  if (!noMaktab || !sh || sh.getLastRow() < 2) return [];
+  const rows = sh.getRange(2, 1, sh.getLastRow()-1, 12).getValues();
+  const out = [];
+  rows.forEach(r => {
+    if (String(r[3]).trim().toUpperCase() !== noMaktab) return;
+    if (String(r[10]).trim().toUpperCase() !== 'AKTIF') return;
+    const d = parseTarikh_(r[1]);
+    out.push({
+      ts: d ? d.getTime() : 0,
+      tarikh: d ? Utilities.formatDate(d, Session.getScriptTimeZone(), 'dd/MM/yyyy') : String(r[1]||''),
+      tahun: d ? d.getFullYear() : '',
+      jenis: JENIS_LABEL[r[5]] || String(r[5]||''),
+      jumlah: n(r[7])
+    });
+  });
+  out.sort((a,b) => b.ts - a.ts);
+  return out;
+}
+function logLejar_(nama, noMaktab, tab, jenis, jumlah, catatan, admin) {
+  const ss = SpreadsheetApp.openById(SS_ID);
+  const sh = ss.getSheetByName(SHEET_LEJAR);
+  if (!sh) return;
+  const jenisLejar = (jenis === 'CARUMAN_2026') ? 'CARUMAN_SEMASA' : jenis;
+  sh.appendRow([Utilities.getUuid(),
+    Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd/MM/yyyy'),
+    nama, noMaktab, tab, jenisLejar, '', jumlah, catatan||'', admin||'Admin', 'AKTIF', '']);
 }
 
 // ============ AUTH: ADMIN ============
@@ -254,6 +299,8 @@ function rekodBayaran(token, sheetName, rowIndex, jenis, tahunIdx, jumlah, catat
     logBayaran(sheet.getRange(rowIndex,COL.NAMA).getValue(),
       sheet.getRange(rowIndex,COL.NO_MAKTAB).getValue(),
       SHEET_TINGKATAN[sheetName], jenis, tahunIdx, jumlah, catatan, namaAdmin);
+    logLejar_(sheet.getRange(rowIndex,COL.NAMA).getValue(), sheet.getRange(rowIndex,COL.NO_MAKTAB).getValue(),
+      sheetName, jenis, jumlah, catatan, namaAdmin);
 
     const headers = sheet.getRange(1,1,1,LAST_COL).getValues()[0];
     const rowBaru = sheet.getRange(rowIndex,1,1,LAST_COL).getValues()[0];
