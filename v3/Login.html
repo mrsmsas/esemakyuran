@@ -64,9 +64,39 @@ google.script.run.withSuccessHandler(list => {
   (list || []).forEach(t => { const o = document.createElement('option'); o.value = t; o.textContent = 'Tingkatan ' + t.slice(1); sel.appendChild(o); });
 }).senaraiTingkatan();
 
+function wang(v) { return 'RM ' + Number(v || 0).toFixed(2); }
+function baris(jadual, label, nilai, tebal) {
+  const tr = document.createElement('tr'), a = document.createElement('td'), b = document.createElement('td');
+  a.textContent = label; b.textContent = nilai; b.style.textAlign = 'right'; if (tebal) { a.style.fontWeight = b.style.fontWeight = '600'; }
+  tr.appendChild(a); tr.appendChild(b); jadual.appendChild(tr);
+}
+function paparStatus(r) {
+  $('f-ibu').style.display = 'none'; $('f-staf').style.display = 'none'; document.querySelector('.tab').style.display = 'none';
+  const s = $('selamat'); s.style.display = 'block'; s.textContent = '';
+  const h = document.createElement('h2'); h.textContent = r.pelajar.nama; h.style.margin = '0 0 2px'; s.appendChild(h);
+  const k = document.createElement('div'); k.textContent = r.pelajar.noMaktab + ' · ' + r.pelajar.kelas; k.style.cssText = 'color:#44505f;font-size:14px;margin-bottom:14px'; s.appendChild(k);
+  const t = document.createElement('table'); t.style.cssText = 'width:100%;border-collapse:collapse;font-size:15px';
+  const st = r.status;
+  baris(t, 'Tunggakan Wang Caruman', wang(st.tunggakanCaruman));
+  baris(t, 'Tunggakan Yuran Pendaftaran', wang(st.tunggakanYuran));
+  baris(t, 'Jumlah Tunggakan', wang(st.jumlahTunggakan), true);
+  if (st.lebihanCaruman > 0) baris(t, 'Lebihan Bayaran Caruman', wang(st.lebihanCaruman));
+  if (st.lebihanYuran > 0) baris(t, 'Lebihan Bayaran Yuran', wang(st.lebihanYuran));
+  s.appendChild(t);
+  const n = document.createElement('p'); n.style.cssText = 'font-size:12px;color:#5b6675';
+  n.textContent = 'Berdasarkan rekod sehingga ' + r.tarikhAsas + ' dan bayaran yang direkodkan selepas itu.'; s.appendChild(n);
+  if (r.bayaran.length) {
+    const h3 = document.createElement('h3'); h3.textContent = 'Bayaran terkini'; h3.style.fontSize = '15px'; s.appendChild(h3);
+    const t2 = document.createElement('table'); t2.style.cssText = 'width:100%;border-collapse:collapse;font-size:14px';
+    r.bayaran.forEach(b => baris(t2, b.tarikh + ' · ' + b.jenis, wang(b.jumlah))); s.appendChild(t2);
+  }
+}
 $('f-ibu').onsubmit = e => { e.preventDefault();
-  panggil('loginIbuBapa', [$('tingkatan').value, $('maktab').value, $('kp').value], e.submitter || e.target.querySelector('button.utama'), $('m-ibu'),
-    r => { TOKEN = r.token; paparMasuk('Selamat datang. Maklumat pelajar: ' + r.pelajar.nama + ' (' + r.pelajar.noMaktab + '). Paparan status akan ditambah pada peringkat seterusnya.'); });
+  const btn = e.submitter || e.target.querySelector('button.utama'), el = $('m-ibu');
+  panggil('loginIbuBapa', [$('tingkatan').value, $('maktab').value, $('kp').value], btn, el, r => {
+    TOKEN = r.token;
+    panggil('statusSaya', [TOKEN], btn, el, paparStatus);
+  });
 };
 $('f-staf').onsubmit = e => { e.preventDefault();
   panggil('loginStaf', [$('user').value, $('pass').value], e.submitter || e.target.querySelector('button.utama'), $('m-staf'),

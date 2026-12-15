@@ -36,7 +36,7 @@ function createEnv() {
   };
   const ctx = vm.createContext(g);
   const dir = path.join(__dirname, '..');
-  const src = ['Config', 'Util', 'Pelajar', 'Auth', 'Code'].map(f => fs.readFileSync(path.join(dir, f + '.gs'), 'utf8')).join('\n;\n');
+  const src = ['Config', 'Util', 'Pelajar', 'Kewangan', 'Auth', 'Code'].map(f => fs.readFileSync(path.join(dir, f + '.gs'), 'utf8')).join('\n;\n');
   vm.runInContext(src, ctx, { filename: 'v3.gs' });
   const call = (fn, ...args) => JSON.parse(JSON.stringify(vm.runInContext(fn, ctx)(...args)));  // elak beza 'realm' vm
   const callRaw = (fn, ...args) => vm.runInContext(fn, ctx)(...args);

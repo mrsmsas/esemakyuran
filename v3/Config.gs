@@ -10,6 +10,19 @@ const SS_ID = "16syAfyIy_bHGs6VXDVybkd3sMG_4XyqiIwfB-Poyi-E";
 const SHEET_ADMIN   = "Admin";     // pengguna staf: Nama | Username | Kata laluan (hash) | Peranan
 const SHEET_TETAPAN = "Tetapan";   // pasangan kunci (A) / nilai (B)
 const SHEET_AUDIT   = "Audit";     // log tindakan: Tarikh | Oleh | Tindakan | Rujukan | Sebelum | Selepas
+const SHEET_BAYARAN = "Bayaran";   // satu baris bagi satu transaksi bayaran (tab "Lejar" lama tidak digunakan oleh v3)
+
+// Tab Bayaran: lajur (1-berasaskan)
+const BAYARAN_HEAD = ['ID','Rujukan','Tarikh Bayaran','Tarikh Rekod','No. KP','No. Maktab','Tab','Nama','Jenis','Jumlah (RM)','Sumber','Oleh','Status','Kumpulan','Catatan','Tarikh Batal','Oleh Batal','Sebab Batal'];
+const BYR = { ID:1, RUJUKAN:2, TARIKH_BAYAR:3, TARIKH_REKOD:4, NO_KP:5, NO_MAKTAB:6, TAB:7, NAMA:8, JENIS:9, JUMLAH:10, SUMBER:11, OLEH:12, STATUS:13, KUMPULAN:14, CATATAN:15, TARIKH_BATAL:16, OLEH_BATAL:17, SEBAB_BATAL:18 };
+const JENIS_CARUMAN = 'CARUMAN';   // ditolak daripada kolum Y
+const JENIS_YURAN   = 'YURAN';     // ditolak daripada kolum Q (tunggakan yuran pendaftaran)
+const STATUS_AKTIF  = 'AKTIF';
+const STATUS_BATAL  = 'BATAL';
+
+// Kolum Y (tunggakan caruman) dan Q (tunggakan yuran pendaftaran) dalam F1–F5 ialah angka ASAS sehingga tarikh ini.
+// Hanya bayaran BERTARIKH SELEPAS tarikh ini ditolak daripadanya. Boleh diubah melalui Tetapan TARIKH_ASAS (dd/mm/yyyy).
+const TARIKH_ASAS_LALAI = '14/12/2026';
 
 const ACTIVE_TABS = ['F1', 'F2', 'F3', 'F4', 'F5'];
 
