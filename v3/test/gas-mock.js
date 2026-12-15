@@ -5,12 +5,15 @@ class Range {
   constructor(sh, r, c, nr, nc) { Object.assign(this, { sh, r, c, nr, nc }); }
   getValues() { const o = []; for (let i = 0; i < this.nr; i++) { const row = []; for (let j = 0; j < this.nc; j++) { const v = (this.sh.v[this.r - 1 + i] || [])[this.c - 1 + j]; row.push(v === undefined ? '' : v); } o.push(row); } return o; }
   getValue() { return this.getValues()[0][0]; }
+  setValues(a) { a.forEach((row, i) => row.forEach((x, j) => new Range(this.sh, this.r + i, this.c + j, 1, 1).setValue(x))); return this; }
+  setNumberFormat() { return this; }
   setValue(x) { const R = this.r - 1, C = this.c - 1; while (this.sh.v.length <= R) this.sh.v.push([]); const row = this.sh.v[R]; while (row.length < C) row.push(''); row[C] = x; return this; }
 }
 class Sheet {
   constructor(name) { this.name = name; this.v = []; }
   getName() { return this.name; }
   getLastRow() { return this.v.length; }
+  getMaxRows() { return 1000; }
   getDataRange() { const w = Math.max(1, ...this.v.map(r => r.length)); return new Range(this, 1, 1, Math.max(1, this.v.length), w); }
   getRange(r, c, nr = 1, nc = 1) { return new Range(this, r, c, nr, nc); }
   appendRow(a) { this.v.push(a.slice()); }
@@ -32,11 +35,12 @@ function createEnv() {
       computeDigest: (a, s) => Array.from(crypto.createHash('sha256').update(s, 'utf8').digest()).map(b => b > 127 ? b - 256 : b),
       getUuid: () => crypto.randomUUID()
     },
+    LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     CacheService: { getScriptCache: () => ({ get: k => cache.has(k) ? cache.get(k) : null, put: (k, v) => cache.set(k, v), remove: k => cache.delete(k) }) }
   };
   const ctx = vm.createContext(g);
   const dir = path.join(__dirname, '..');
-  const src = ['Config', 'Util', 'Pelajar', 'Kewangan', 'Auth', 'Code'].map(f => fs.readFileSync(path.join(dir, f + '.gs'), 'utf8')).join('\n;\n');
+  const src = ['Config', 'Util', 'Pelajar', 'Kewangan', 'Bayaran', 'Auth', 'Code'].map(f => fs.readFileSync(path.join(dir, f + '.gs'), 'utf8')).join('\n;\n');
   vm.runInContext(src, ctx, { filename: 'v3.gs' });
   const call = (fn, ...args) => JSON.parse(JSON.stringify(vm.runInContext(fn, ctx)(...args)));  // elak beza 'realm' vm
   const callRaw = (fn, ...args) => vm.runInContext(fn, ctx)(...args);

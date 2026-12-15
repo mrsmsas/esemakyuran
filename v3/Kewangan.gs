@@ -27,23 +27,10 @@ function akhirTarikhAsas_() {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999);
 }
 
-// Baca bayaran AKTIF seorang pelajar (No. Maktab). Baris batal diabaikan.
+// Bayaran AKTIF seorang pelajar (No. Maktab). Baris batal diabaikan. Bacaan penuh tab dibuat dalam Bayaran.gs.
 function bayaranAktif_(noMaktab) {
-  const sh = ss_().getSheetByName(SHEET_BAYARAN);
   const id = normMaktab_(noMaktab);
-  if (!sh || !id) return [];
-  const v = sh.getDataRange().getValues();
-  const out = [];
-  for (let i = 1; i < v.length; i++) {
-    const r = v[i];
-    if (normMaktab_(r[BYR.NO_MAKTAB - 1]) !== id) continue;
-    if (String(r[BYR.STATUS - 1]).trim().toUpperCase() !== STATUS_AKTIF) continue;
-    out.push({
-      rujukan: String(r[BYR.RUJUKAN - 1] || ''), tarikh: parseTarikh_(r[BYR.TARIKH_BAYAR - 1]),
-      jenis: String(r[BYR.JENIS - 1] || '').trim().toUpperCase(), sen: sen_(r[BYR.JUMLAH - 1])
-    });
-  }
-  return out;
+  return id ? (bacaBayaranMap_().aktif[id] || []) : [];
 }
 
 // Kira status kewangan seorang pelajar daripada baris F1–F5 dan senarai bayaran aktif.

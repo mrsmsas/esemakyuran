@@ -1,0 +1,194 @@
+<style>
+.kad.lebar{max-width:880px}
+.bar{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:#f3f5f9;font-size:14px}
+.bar button{border:0;background:none;color:#13315c;cursor:pointer;font-size:14px;text-decoration:underline}
+.panel{padding:16px 20px}.panel h3{margin:0 0 10px;font-size:16px}
+.baris{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}.baris>*{flex:1;min-width:130px}
+table.j{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}
+table.j th,table.j td{border-bottom:1px solid #e3e7ee;padding:6px 8px;text-align:left}table.j td.k,table.j th.k{text-align:right}
+button.k2{padding:8px 12px;border:1px solid #13315c;background:#fff;color:#13315c;border-radius:6px;cursor:pointer;font-size:14px}
+button.k2.merah{border-color:#b3261e;color:#b3261e}button.k2:disabled{opacity:.5}
+.lencana{display:inline-block;padding:2px 8px;border-radius:10px;font-size:12px;background:#e8eef7}.lencana.ok{background:#e1f3e6}.lencana.salah{background:#fbe4e2}
+.nota{font-size:12px;color:#5b6675;margin:6px 0}
+</style>
+<div id="staf" style="display:none">
+  <div class="bar"><span id="s-nama"></span><button id="s-keluar" type="button">Log keluar</button></div>
+  <div class="tab" id="s-tab">
+    <button type="button" data-p="cari" class="aktif">Cari pelajar</button>
+    <button type="button" data-p="muat" id="s-tmuat">Muat naik bayaran</button>
+    <button type="button" data-p="akses" id="s-takses">Akses ibu bapa</button>
+  </div>
+
+  <div class="panel" id="p-cari">
+    <div class="baris"><div><label for="s-kata">Nama, No. Maktab atau No. KP</label><input id="s-kata"></div><button class="utama" id="s-cari" type="button" style="max-width:120px;margin:0">Cari</button></div>
+    <div class="mesej" id="m-cari" role="status"></div>
+    <div id="s-hasil"></div>
+    <div id="s-butir"></div>
+  </div>
+
+  <div class="panel" id="p-muat" style="display:none">
+    <h3>Muat naik fail transaksi (CSV)</h3>
+    <div class="nota">Lajur wajib: trx_ref, trx_time, kod_bayaran, student_id, sum_val. Simpan fail Excel sebagai CSV jika perlu. Pratonton dahulu; tiada apa disimpan sehingga anda sahkan.</div>
+    <input type="file" id="s-fail" accept=".csv,text/csv">
+    <div class="mesej" id="m-muat" role="status"></div>
+    <div id="s-pratonton"></div>
+  </div>
+
+  <div class="panel" id="p-akses" style="display:none">
+    <h3>Akses ibu bapa</h3>
+    <div id="s-akses-nota" class="nota"></div>
+    <button class="k2" id="s-akses-on" type="button">Buka akses</button> <button class="k2 merah" id="s-akses-off" type="button">Tutup akses</button>
+    <div class="mesej" id="m-akses" role="status"></div>
+  </div>
+</div>
+<script>
+// ---------- CSV (menyokong petikan, koma dalam petikan, CRLF, BOM) ----------
+function parseCsv(teks) {
+  teks = String(teks).replace(/^﻿/, '');
+  const baris = []; let medan = '', row = [], petik = false;
+  for (let i = 0; i < teks.length; i++) {
+    const c = teks[i];
+    if (petik) { if (c === '"') { if (teks[i + 1] === '"') { medan += '"'; i++; } else petik = false; } else medan += c; }
+    else if (c === '"') petik = true;
+    else if (c === ',') { row.push(medan); medan = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && teks[i + 1] === '\n') i++; row.push(medan); medan = ''; if (row.some(x => x !== '')) baris.push(row); row = []; }
+    else medan += c;
+  }
+  row.push(medan); if (row.some(x => x !== '')) baris.push(row);
+  if (!baris.length) return [];
+  const kepala = baris[0].map(h => String(h).trim().toLowerCase());
+  return baris.slice(1).map(r => { const o = {}; kepala.forEach((h, i) => { o[h] = r[i] === undefined ? '' : r[i]; }); return o; });
+}
+
+(function () {
+  const $s = id => document.getElementById(id);
+  const wangS = v => 'RM ' + Number(v || 0).toFixed(2);
+  let T = null, PENGGUNA = null, FAIL = null, NAMAFAIL = '', PILIH = null;
+
+  function el(tag, teks, kelas) { const e = document.createElement(tag); if (teks != null) e.textContent = teks; if (kelas) e.className = kelas; return e; }
+  function sel(tr, teks, kelas) { const td = el('td', teks, kelas); tr.appendChild(td); return td; }
+  function kosong(e) { while (e.firstChild) e.removeChild(e.firstChild); }
+  function ms(id, teks, jenis) { const e = $s(id); e.textContent = teks || ''; e.className = 'mesej ' + (jenis || ''); }
+  function rpc(fn, args, bila, idMs) {
+    ms(idMs, 'Sila tunggu…');
+    google.script.run.withSuccessHandler(r => { if (r && r.success) { ms(idMs, ''); bila(r); } else ms(idMs, (r && r.message) || 'Ralat.', 'ralat'); })
+      .withFailureHandler(() => ms(idMs, 'Ralat sistem. Sila cuba lagi.', 'ralat'))[fn].apply(null, args);
+  }
+  function panel(nama) {
+    ['cari', 'muat', 'akses'].forEach(p => { $s('p-' + p).style.display = p === nama ? 'block' : 'none'; });
+    Array.prototype.forEach.call($s('s-tab').children, b => b.classList.toggle('aktif', b.dataset.p === nama));
+  }
+
+  window.mulaStaf = function (token, pengguna) {
+    T = token; PENGGUNA = pengguna;
+    ['f-ibu', 'f-staf'].forEach(i => { $s(i).style.display = 'none'; }); document.querySelector('.tab').style.display = 'none'; $s('selamat').style.display = 'none';
+    document.querySelector('.kad').classList.add('lebar'); $s('staf').style.display = 'block';
+    $s('s-nama').textContent = pengguna.nama + ' (' + pengguna.peranan + ')';
+    const boleh = pengguna.peranan === 'Admin' || pengguna.peranan === 'Kerani';
+    $s('s-tmuat').style.display = boleh ? '' : 'none'; $s('s-takses').style.display = pengguna.peranan === 'Admin' ? '' : 'none';
+  };
+  $s('s-keluar').onclick = () => { google.script.run.logout(T); location.reload(); };
+  Array.prototype.forEach.call($s('s-tab').children, b => { b.onclick = () => panel(b.dataset.p); });
+
+  // ---------- Cari ----------
+  function jadualStatus(st) {
+    const t = el('table', null, 'j'), tb = el('tbody'); t.appendChild(tb);
+    [['Tunggakan Wang Caruman', st.tunggakanCaruman], ['Tunggakan Yuran Pendaftaran', st.tunggakanYuran], ['Jumlah Tunggakan', st.jumlahTunggakan]].forEach(x => { const tr = el('tr'); sel(tr, x[0]); sel(tr, wangS(x[1]), 'k'); tb.appendChild(tr); });
+    if (st.lebihanCaruman > 0) { const tr = el('tr'); sel(tr, 'Lebihan caruman'); sel(tr, wangS(st.lebihanCaruman), 'k'); tb.appendChild(tr); }
+    if (st.lebihanYuran > 0) { const tr = el('tr'); sel(tr, 'Lebihan yuran'); sel(tr, wangS(st.lebihanYuran), 'k'); tb.appendChild(tr); }
+    return t;
+  }
+  function papar(r) {
+    const h = $s('s-hasil'); kosong(h); kosong($s('s-butir'));
+    if (!r.hasil.length) { h.appendChild(el('div', 'Tiada padanan.', 'nota')); return; }
+    const t = el('table', null, 'j'), th = el('thead'), tb = el('tbody'); t.appendChild(th); t.appendChild(tb);
+    const hr = el('tr'); ['Nama', 'Maktab', 'Kelas', 'Tunggakan', ''].forEach((x, i) => hr.appendChild(el('th', x, i === 3 ? 'k' : ''))); th.appendChild(hr);
+    r.hasil.forEach(p => {
+      const tr = el('tr'); sel(tr, p.nama); sel(tr, p.noMaktab); sel(tr, p.tab + ' ' + p.kelas); sel(tr, wangS(p.status.jumlahTunggakan), 'k');
+      const b = el('button', 'Buka', 'k2'); b.type = 'button'; b.onclick = () => buka(p); sel(tr, '').appendChild(b); tb.appendChild(tr);
+    });
+    h.appendChild(t); if (r.terhad) h.appendChild(el('div', 'Hanya 20 pertama dipaparkan. Perincikan carian.', 'nota'));
+  }
+  $s('s-cari').onclick = () => rpc('cariPelajarStaf', [T, $s('s-kata').value], papar, 'm-cari');
+  $s('s-kata').onkeydown = e => { if (e.key === 'Enter') $s('s-cari').click(); };
+
+  // Muat semula status + senarai bayaran pelajar yang sama selepas simpan/batal
+  function muatSemula(p, pesan) {
+    rpc('cariPelajarStaf', [T, p.noMaktab], r => { const baru = r.hasil.find(x => x.noMaktab === p.noMaktab && x.tab === p.tab) || r.hasil[0]; if (baru) { papar(r); buka(baru); ms('m-cari', pesan, 'ok'); } }, 'm-cari');
+  }
+  function buka(p) {
+    PILIH = p; const b = $s('s-butir'); kosong(b);
+    b.appendChild(el('h3', p.nama + ' · ' + p.noMaktab));
+    b.appendChild(jadualStatus(p.status));
+    const sumber = $s('s-butir');
+    rpc('bayaranPelajarStaf', [T, p.tab, p.noMaktab], r => {
+      const boleh = PENGGUNA.peranan === 'Admin' || PENGGUNA.peranan === 'Kerani';
+      sumber.appendChild(el('h3', 'Bayaran'));
+      if (!r.bayaran.length) sumber.appendChild(el('div', 'Tiada bayaran direkodkan dalam sistem ini.', 'nota'));
+      else {
+        const t = el('table', null, 'j'), th = el('thead'), tb = el('tbody'); t.appendChild(th); t.appendChild(tb);
+        const hr = el('tr'); ['Tarikh', 'Jenis', 'Rujukan', 'Jumlah', 'Status', ''].forEach((x, i) => hr.appendChild(el('th', x, i === 3 ? 'k' : ''))); th.appendChild(hr);
+        r.bayaran.forEach(y => {
+          const tr = el('tr'); sel(tr, y.tarikh); sel(tr, y.jenis === 'YURAN' ? 'Yuran Pendaftaran' : 'Wang Caruman'); sel(tr, y.rujukan); sel(tr, wangS(y.jumlah), 'k');
+          sel(tr, '').appendChild(el('span', y.status, 'lencana ' + (y.status === 'AKTIF' ? 'ok' : 'salah')));
+          const td = sel(tr, '');
+          if (boleh && y.status === 'AKTIF') { const bt = el('button', 'Batal', 'k2 merah'); bt.type = 'button'; bt.onclick = () => { const s = prompt('Sebab batal (wajib):'); if (s) rpc('batalBayaran', [T, y.id, s], () => muatSemula(p, 'Bayaran dibatalkan.'), 'm-cari'); }; td.appendChild(bt); }
+          tb.appendChild(tr);
+        });
+        sumber.appendChild(t);
+      }
+      if (boleh) borangManual(p, sumber);
+    }, 'm-cari');
+  }
+  function borangManual(p, wadah) {
+    wadah.appendChild(el('h3', 'Rekod bayaran'));
+    const d = el('div', null, 'baris'), f = {};
+    const medan = (k, label, tipe, nilai) => { const w = el('div'); const l = el('label', label); const i = el(tipe === 'select' ? 'select' : 'input'); if (tipe === 'select') { [['CARUMAN', 'Wang Caruman'], ['YURAN', 'Yuran Pendaftaran']].forEach(o => { const op = el('option', o[1]); op.value = o[0]; i.appendChild(op); }); } else if (nilai) i.value = nilai; f[k] = i; w.appendChild(l); w.appendChild(i); d.appendChild(w); };
+    medan('jenis', 'Jenis', 'select'); medan('jumlah', 'Jumlah (RM)'); medan('tarikh', 'Tarikh (dd/mm/yyyy)'); medan('rujukan', 'No. resit'); medan('catatan', 'Catatan');
+    wadah.appendChild(d);
+    const b = el('button', 'Simpan bayaran', 'utama'); b.type = 'button'; b.style.maxWidth = '220px'; wadah.appendChild(b);
+    b.onclick = () => rpc('rekodBayaranManual', [T, { tab: p.tab, noMaktab: p.noMaktab, jenis: f.jenis.value, jumlah: f.jumlah.value, tarikh: f.tarikh.value, rujukan: f.rujukan.value, catatan: f.catatan.value }],
+      () => muatSemula(p, 'Bayaran disimpan.'), 'm-cari');
+  }
+
+  // ---------- Muat naik ----------
+  $s('s-fail').onchange = e => {
+    const fail = e.target.files[0]; kosong($s('s-pratonton')); FAIL = null; if (!fail) return;
+    NAMAFAIL = fail.name;
+    if (fail.size > 8 * 1024 * 1024) { ms('m-muat', 'Fail terlalu besar (maks 8 MB).', 'ralat'); return; }
+    const fr = new FileReader();
+    fr.onload = () => {
+      FAIL = parseCsv(fr.result);
+      if (!FAIL.length) { ms('m-muat', 'Fail kosong atau bukan CSV.', 'ralat'); return; }
+      rpc('pratontonMuatNaik', [T, FAIL], paparPratonton, 'm-muat');
+    };
+    fr.readAsText(fail);
+  };
+  const LABEL = { BARU: 'Baharu (akan disimpan)', SEBELUM_ASAS: 'Sebelum/pada tarikh asas', PENDUA: 'Pendua', TIADA_PADANAN: 'Tiada padanan No. KP', KP_BERGANDA: 'No. KP berganda', KOD_TAK_DIKENALI: 'Kod bayaran tidak dikenali', TARIKH_TAK_SAH: 'Tarikh tidak sah', JUMLAH_TAK_SAH: 'Jumlah tidak sah', JUMLAH_TAK_SEPADAN: 'Jumlah tidak sepadan' };
+  function paparPratonton(r) {
+    const w = $s('s-pratonton'); kosong(w); const k = r.ringkas;
+    w.appendChild(el('h3', 'Pratonton: ' + k.jumlahBaris + ' baris'));
+    const t = el('table', null, 'j'), tb = el('tbody'); t.appendChild(tb);
+    Object.keys(k.kira).forEach(s => { const tr = el('tr'); sel(tr, LABEL[s] || s); sel(tr, String(k.kira[s]), 'k'); tb.appendChild(tr); });
+    w.appendChild(t);
+    w.appendChild(el('div', 'Akan disimpan: ' + k.bilBaru + ' bayaran — caruman ' + wangS(k.jumlahCaruman) + ', yuran ' + wangS(k.jumlahYuran) + '. Tarikh asas: ' + r.tarikhAsas + '.', 'nota'));
+    if (k.bilAmaran) w.appendChild(el('div', k.bilAmaran + ' baris baharu mempunyai nama berbeza daripada sheet (dipadankan melalui No. KP). Semak dahulu.', 'nota'));
+    if (r.bermasalah.length) {
+      w.appendChild(el('h3', 'Perlu semak / dilangkau'));
+      const t2 = el('table', null, 'j'), th = el('thead'), b2 = el('tbody'); t2.appendChild(th); t2.appendChild(b2);
+      const hr = el('tr'); ['Baris', 'Rujukan', 'Kod', 'Nama', 'Sebab'].forEach(x => hr.appendChild(el('th', x))); th.appendChild(hr);
+      r.bermasalah.forEach(x => { const tr = el('tr'); sel(tr, x.no); sel(tr, x.rujukan); sel(tr, x.kod); sel(tr, x.nama); sel(tr, x.sebab || x.amaran); b2.appendChild(tr); });
+      w.appendChild(t2);
+    }
+    const b = el('button', 'Sahkan dan simpan ' + k.bilBaru + ' bayaran', 'utama'); b.type = 'button'; b.disabled = !k.bilBaru; b.style.maxWidth = '320px';
+    b.onclick = () => { b.disabled = true; rpc('simpanMuatNaik', [T, FAIL, NAMAFAIL], s => { kosong(w); ms('m-muat', s.disimpan + ' bayaran disimpan. Kumpulan: ' + s.kumpulan, 'ok'); $s('s-fail').value = ''; FAIL = null; }, 'm-muat'); };
+    w.appendChild(b);
+  }
+
+  // ---------- Akses ibu bapa ----------
+  function tetapAkses(hidup) { rpc('tetapAksesIbuBapa', [T, hidup], r => { ms('m-akses', 'Akses ibu bapa kini ' + (r.aktif ? 'DIBUKA' : 'DITUTUP') + '.', 'ok'); }, 'm-akses'); }
+  $s('s-akses-nota').textContent = 'Bila ditutup, ibu bapa tidak boleh log masuk dan sesi yang sedang aktif terhenti. Staf tidak terjejas.';
+  $s('s-akses-on').onclick = () => { if (confirm('Buka akses ibu bapa?')) tetapAkses(true); };
+  $s('s-akses-off').onclick = () => tetapAkses(false);
+})();
+</script>

@@ -34,6 +34,7 @@
   </form>
 
   <div class="selamat" id="selamat" style="display:none"></div>
+  <?!= include('Staf') ?>
 </div>
 
 <script>
@@ -100,7 +101,7 @@ $('f-ibu').onsubmit = e => { e.preventDefault();
 };
 $('f-staf').onsubmit = e => { e.preventDefault();
   panggil('loginStaf', [$('user').value, $('pass').value], e.submitter || e.target.querySelector('button.utama'), $('m-staf'),
-    r => { TOKEN = r.token; paparMasuk('Log masuk berjaya: ' + r.pengguna.nama + ' (' + r.pengguna.peranan + '). Skrin kerja akan ditambah pada peringkat seterusnya.'); });
+    r => { TOKEN = r.token; mulaStaf(TOKEN, r.pengguna); });
 };
 </script>
 </body>

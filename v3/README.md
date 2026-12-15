@@ -11,7 +11,7 @@ Data kekal dalam Google Sheet (tab `F1`–`F5` susun atur sedia ada, `Admin`, `T
 |---|------|--------|
 | 1 | Asas: sambungan sheet, log masuk (staf & ibu bapa), peranan, suis akses ibu bapa, audit, ujian | **siap (draf untuk semakan)** |
 | 2 | Ibu bapa: semak status anak sendiri (surat PDF menyusul) | **siap (draf untuk semakan)** |
-| 3 | Kerani: rekod bayaran (Lejar), cetak surat dan kad | belum |
+| 3 | Kerani: rekod bayaran, muat naik fail transaksi (CSV), batal, carian; skrin staf | **siap (draf untuk semakan)** — cetak surat/kad menyusul |
 | 4 | Bendahari: laporan; Admin: pelajar, tetapan, pengguna | belum |
 | 5 | Naik tingkatan dan pelancaran | belum |
 
@@ -35,11 +35,25 @@ Data kekal dalam Google Sheet (tab `F1`–`F5` susun atur sedia ada, `Admin`, `T
 
 > **Perlu dipastikan sebelum pelancaran:** kolum Y dan Q dalam F1–F5 mesti **nilai tetap** (bukan formula yang menjumlahkan Lejar/Bayaran), jika tidak bayaran akan ditolak dua kali. Pemeriksaan ini akan ditambah pada peringkat 3.
 
+## Peringkat 3 — bayaran
+
+- **Muat naik CSV** (`Pecahan_Bayaran_MRSM.csv`): lajur wajib `trx_ref, trx_time, kod_bayaran, student_id, sum_val`. Dipadankan melalui **No. KP** (`student_id`). Pratonton dahulu (tiada apa disimpan); pelayan **menyemak semula** semasa menyimpan dan hanya baris `BARU` disimpan.
+- Baris dilangkau dan dilaporkan: **sebelum/pada tarikh asas**, **pendua** (`trx_ref` sudah ada atau berulang), **tiada padanan KP**, **KP berganda**, **kod bayaran tidak dikenali**, **tarikh/jumlah tidak sah**, dan **caruman_val ≠ sum_val**. Nama berbeza = amaran (baris tetap dipadankan melalui KP).
+- **Rekod manual** satu bayaran (Kerani/Admin): tarikh mesti selepas tarikh asas (jika tidak, bayaran tidak akan dikira, jadi ditolak dengan sebab).
+- **Batal**: sebab wajib; baris tidak dipadam (status `BATAL` + siapa/bila/sebab); semua dalam `Audit`. Batal satu kumpulan muat naik = Admin sahaja. `trx_ref` yang dibatalkan boleh dimuat naik semula.
+- Peranan: Kerani/Admin tulis; **Bendahari hanya baca** (cari + lihat bayaran); ibu bapa tiada capaian staf.
+- Fail **Excel (.xlsx)**: belum disokong terus. Simpan/eksport sebagai **CSV** dahulu.
+- Had: 5,000 baris setiap muat naik. `LockService` digunakan untuk mengelak dua muat naik serentak menulis pendua.
+- Tidak diuji dalam Apps Script sebenar: `LockService`, had masa pelaksanaan untuk fail besar, dan paparan pada telefon.
+
 ## Ujian
 
 ```bash
 node v3/test/auth.test.js       # 35 ujian log masuk, peranan, suis akses
 node v3/test/kewangan.test.js   # 37 ujian peraturan kewangan dan status ibu bapa
+node v3/test/bayaran.test.js    # 34 ujian muat naik, rekod manual, batal, carian
+node v3/test/csv.test.js        # penghurai CSV
+node v3/test/e2e.js             # 14 ujian pelayar (Playwright): Login.html + Staf.html sebenar
 ```
 
 Yang **tidak** diuji secara automatik: paparan sebenar dalam pelayar, `HtmlService`, kebenaran OAuth dan penempatan (deploy) — semak sendiri pada sheet ujian.
@@ -47,6 +61,6 @@ Yang **tidak** diuji secara automatik: paparan sebenar dalam pelayar, `HtmlServi
 ## Pasang (sheet ujian sahaja)
 
 1. Buka projek Apps Script **baharu** yang terikat pada salinan ujian (jangan guna projek yang menunjuk ke sheet sebenar).
-2. Salin `Config.gs`, `Util.gs`, `Pelajar.gs`, `Kewangan.gs`, `Auth.gs`, `Code.gs`, `Login.html`, `Stylesheet.html` dan `appsscript.json` (daripada folder `v3/`).
+2. Salin `Config.gs`, `Util.gs`, `Pelajar.gs`, `Kewangan.gs`, `Bayaran.gs`, `Auth.gs`, `Code.gs`, `Login.html`, `Staf.html`, `Stylesheet.html` dan `appsscript.json` (daripada folder `v3/`).
 3. Dalam `Tetapan`, pastikan baris `AKSES_IBUBAPA` ada nilai `ON` untuk menguji ibu bapa; `OFF` untuk menutup.
 4. Deploy sebagai Web app (Execute as: Me).
