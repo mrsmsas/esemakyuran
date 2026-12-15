@@ -181,6 +181,32 @@ window.google.script.run=(function(){const mk=(ok,ko)=>new Proxy({}, {get:(t,f)=
     });
     await q.close();
   }
+
+  console.log('\n[Pelayar: peringkat 5 - admin]');
+  {
+    const p = await halaman();
+    await p.click('#t-staf'); await p.fill('#user', 'admin1'); await p.fill('#pass', 'KataBaharu-12345'); await p.click('#f-staf button.utama'); await p.waitForSelector('#staf', { state: 'visible' });
+    await ok('Import pelajar: pratonton ada masalah, kemudian fail betul disimpan', async () => {
+      await p.click('#s-timport');
+      const csv = (b) => ({ name: 'p.csv', mimeType: 'text/csv', buffer: Buffer.from(b) });
+      const kepala = 'nama,no_kp,no_maktab,no_akaun,tingkatan,kelas,homeroom,kadar,yuran\n';
+      await p.setInputFiles('#i-fail', csv(kepala + 'MURID SALAH,123,M8001,,F1,1 A,G,80,0\n'));
+      await p.waitForFunction(() => /bermasalah/.test(document.getElementById('m-import').textContent)); assert.strictEqual(await p.locator('#p-import button.utama').count(), 0);
+      await p.setInputFiles('#i-fail', csv(kepala + 'MURID LULUS,130101010101,M8002,,F1,1 A,G,80,0\n'));
+      await p.waitForSelector('#p-import button.utama'); await p.click('#p-import button.utama'); await p.waitForFunction(() => /1 pelajar ditambah/.test(document.getElementById('m-import').textContent));
+      assert.strictEqual(env.call('cariPelajarStaf', env.call('loginStaf', 'admin1', 'KataBaharu-12345').token, 'M8002').hasil.length, 1);
+    });
+    await ok('Semak pelancaran memaparkan senarai semak', async () => { await p.click('#s-tpelancaran'); await p.click('#p-pelancaran button.utama'); await p.waitForSelector('#p-pelancaran table'); assert.ok(/Ada sekurang-kurangnya/.test(await p.locator('#p-pelancaran').innerText())); });
+    await ok('Naik tingkatan: pratonton; tanpa taip pengesahan ditolak; dengan pengesahan berjaya', async () => {
+      await p.click('#s-tnaik'); await p.click('#p-naik button.utama'); await p.waitForSelector('#n-sah'); assert.ok(/Tarikh asas baharu/.test(await p.locator('#p-naik').innerText()));
+      await p.click('#p-naik button.merah'); await p.waitForFunction(() => /Taip/.test(document.getElementById('m-naik').textContent));
+      const aku = p.locator('#p-naik input[type=checkbox]'); if (await aku.count()) await aku.check();
+      await p.fill('#n-sah', 'NAIK TINGKATAN'); await p.click('#p-naik button.merah'); await p.waitForFunction(() => /selesai/.test(document.getElementById('m-naik').textContent));
+      assert.ok(env.ss.getSheetByName('Arkib_2026'));
+    });
+    await ok('Tiada ralat JavaScript', async () => assert.deepStrictEqual(p.ralatJs, []));
+    await p.close();
+  }
   await browser.close();
   console.log('\n' + lulus + ' lulus, ' + gagal + ' gagal'); process.exit(gagal ? 1 : 0);
 })();

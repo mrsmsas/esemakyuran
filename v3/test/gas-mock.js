@@ -21,6 +21,7 @@ class Sheet {
   appendRow(a) { this.v.push(a.slice()); }
   insertRowsAfter(r, k) { for (let i = 0; i < k; i++) this.v.splice(r, 0, []); return this; }
   deleteRow(r) { this.v.splice(r - 1, 1); }
+  deleteRows(r, k) { this.v.splice(r - 1, k); }
   getFilter() { return this.filter || null; }
   _tersembunyi(R) { if (!this.filter || R < 1) return false; const row = this.v[R] || []; return Object.keys(this.filter.k).some(c => this.filter.k[c].getHiddenValues().indexOf(String(row[c - 1])) > -1); }
 }
@@ -34,6 +35,7 @@ class Filter {
 const penapisNama = (sh, nama) => { const f = new Filter(sh, 26); f.k[1] = { getHiddenValues: () => nama.slice() }; sh.filter = f; return f; };
 class Spreadsheet {
   constructor() { this.sheets = []; }
+  getName() { return 'UJIAN'; }
   getSheets() { return this.sheets; }
   getSheetByName(n) { return this.sheets.find(s => s.name === n) || null; }
   insertSheet(n) { const s = new Sheet(n); this.sheets.push(s); return s; }
@@ -41,7 +43,7 @@ class Spreadsheet {
 
 function createEnv() {
   const ss = new Spreadsheet(), cache = new Map();
-  const g = {
+  const g = { __salinan: [],
     console, Math, JSON, Date, parseInt, parseFloat, isNaN, Object, Array, String, Number, RegExp, Error,
     SpreadsheetApp: { openById: () => ss },
     Utilities: {
@@ -49,19 +51,20 @@ function createEnv() {
       computeDigest: (a, s) => Array.from(crypto.createHash('sha256').update(s, 'utf8').digest()).map(b => b > 127 ? b - 256 : b),
       getUuid: () => crypto.randomUUID()
     },
+    DriveApp: { getFileById: () => { if (g.__driveGagal) throw new Error('Tiada akses Drive'); return { getBlob: () => { throw new Error('tiada'); }, makeCopy: n => { g.__salinan.push(n); return { getId: () => 'salinan1', getUrl: () => 'http://salinan' }; } }; } },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     CacheService: { getScriptCache: () => ({ get: k => cache.has(k) ? cache.get(k) : null, put: (k, v) => cache.set(k, v), remove: k => cache.delete(k) }) }
   };
   const ctx = vm.createContext(g);
   const dir = path.join(__dirname, '..');
-  const src = ['Config', 'Util', 'Pelajar', 'Kewangan', 'Bayaran', 'Surat', 'Laporan', 'Pengurusan', 'Auth', 'Code'].map(f => fs.readFileSync(path.join(dir, f + '.gs'), 'utf8')).join('\n;\n');
+  const src = ['Config', 'Util', 'Pelajar', 'Kewangan', 'Bayaran', 'Surat', 'Laporan', 'Pengurusan', 'Naik', 'Pelancaran', 'Auth', 'Code'].map(f => fs.readFileSync(path.join(dir, f + '.gs'), 'utf8')).join('\n;\n');
   vm.runInContext(src, ctx, { filename: 'v3.gs' });
   const kini = new Date(2026, 11, 20, 10, 0, 0);   // masa sistem ujian (boleh diubah: env.setMasa(new Date(...)))
   g.__kini = kini; vm.runInContext('var __masa = new Date(2026, 11, 20, 10, 0, 0); sekarang_ = function () { return __masa; };', ctx);
   const setMasa = d => { g.__masaBaru = d; vm.runInContext('__masa = __masaBaru', ctx); };
   const call = (fn, ...args) => JSON.parse(JSON.stringify(vm.runInContext(fn, ctx)(...args)));  // elak beza 'realm' vm
   const callRaw = (fn, ...args) => vm.runInContext(fn, ctx)(...args);
-  return { ss, call, callRaw, cache, ctx, setMasa };
+  return { ss, call, callRaw, cache, ctx, setMasa, g };
 }
 
 // Data ujian: dua pelajar rekaan (bukan data sebenar)

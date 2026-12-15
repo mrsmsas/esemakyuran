@@ -112,6 +112,50 @@
     S.rpc('getTetapan', [S.token()], papar, 'm-tetapan');
   } });
 
+  // ---------- Naik tingkatan (Admin) ----------
+  S.daftar({ id: 'naik', label: 'Naik tingkatan', peranan: ['Admin'], bina: d => {
+    d.appendChild(el('div', 'Dibuat sekali setahun selepas bulan caruman terakhir dan semua bayaran dimuat naik. Sistem membuat sandaran fail di Drive, mengarkibkan semua pelajar ke sheet Arkib, menaikkan F1→F2 … F4→F5, mengeluarkan F5 (tamat), mengira Y dan Q baharu dan menetapkan tarikh asas hari ini. Kelas dan homeroom dikosongkan untuk diisi semula.', 'nota'));
+    const msg = el('div', null, 'mesej'); msg.id = 'm-naik'; const w = el('div'); d.appendChild(w); d.appendChild(msg);
+    const butangPra = butang('Semak pratonton', 'utama', () => S.rpc('pratontonNaik', [S.token()], r => {
+      kosong(w); const j = jadual(['Dari', 'Ke', 'Pelajar', 'Y bawa (RM)', 'Q bawa (RM)'], [2, 3, 4]);
+      r.tab.forEach(x => { const tr = el('tr'); [x.tab, x.ke, x.bil, wangS(x.y), wangS(x.q)].forEach((v, i) => sel(tr, String(v), i > 1 ? 'k' : '')); j.tb.appendChild(tr); }); w.appendChild(j.t);
+      w.appendChild(el('div', 'Tarikh asas baharu: ' + r.asasBaru + ' · Arkib: ' + r.arkib + ' · Tamat: ' + r.bilTamat, 'nota'));
+      r.amaran.forEach(a => w.appendChild(el('div', '⚠ ' + a, 'mesej ralat')));
+      const aku = el('input'); aku.type = 'checkbox'; aku.style.cssText = 'width:auto;margin-right:6px'; const l1 = el('label'); l1.style.display = 'block'; l1.appendChild(aku); l1.appendChild(document.createTextNode('Saya akui pelajar tamat yang masih bertunggakan akan dikeluarkan daripada sistem.'));
+      if (r.bilTamatBertunggak) w.appendChild(l1);
+      const t = input(); t.placeholder = 'Taip: NAIK TINGKATAN'; t.id = 'n-sah'; w.appendChild(t);
+      const go = butang('Laksanakan naik tingkatan', 'merah', () => { if (!confirm('Sandaran dibuat dahulu. Teruskan?')) return; S.rpc('naikTingkatan', [S.token(), { pengesahan: t.value, akuiTamatBertunggak: aku.checked }], z => { ms('m-naik', z.message + ' Sandaran: ' + z.sandaran, 'ok'); kosong(w); }, 'm-naik'); });
+      go.style.maxWidth = '280px'; go.style.marginTop = '8px'; w.appendChild(go);
+    }, 'm-naik')); butangPra.style.maxWidth = '200px'; d.insertBefore(butangPra, w);
+  } });
+
+  // ---------- Import pelajar (Admin) ----------
+  S.daftar({ id: 'import', label: 'Import pelajar', peranan: ['Admin'], bina: d => {
+    d.appendChild(el('div', 'Fail CSV dengan baris pertama: nama, no_kp, no_maktab, no_akaun, tingkatan, kelas, homeroom, kadar, yuran. (Simpan Excel sebagai CSV.) Maksimum 400 pelajar. Pratonton dahulu; tiada apa disimpan jika ada satu masalah.', 'nota'));
+    const fail = input('file'); fail.accept = '.csv,text/csv'; fail.id = 'i-fail'; d.appendChild(fail);
+    const msg = el('div', null, 'mesej'); msg.id = 'm-import'; const w = el('div'); d.appendChild(msg); d.appendChild(w);
+    let rows = null;
+    const peta = r => ({ nama: r.nama, noKp: r.no_kp, noMaktab: r.no_maktab, noAkaun: r.no_akaun, tingkatan: r.tingkatan, kelas: r.kelas, guru: r.homeroom, kadar: r.kadar, yuran: r.yuran });
+    const semak = (sahkan) => S.rpc('importPelajar', [S.token(), rows, sahkan], r => {
+      kosong(w);
+      if (r.pratonton) { ms('m-import', r.sah + ' daripada ' + r.jumlah + ' baris sah' + (r.bilMasalah ? '; ' + r.bilMasalah + ' bermasalah.' : '.'), r.bilMasalah ? 'ralat' : 'ok');
+        if (r.bilMasalah) { const j = jadual(['Baris', 'Nama', 'Masalah']); r.masalah.forEach(x => { const tr = el('tr'); sel(tr, String(x.baris)); sel(tr, x.nama); sel(tr, x.sebab); j.tb.appendChild(tr); }); w.appendChild(j.t); }
+        else { const b = butang('Simpan ' + r.sah + ' pelajar', 'utama', () => semak(true)); b.style.maxWidth = '220px'; w.appendChild(b); } }
+      else { ms('m-import', r.message, 'ok'); rows = null; fail.value = ''; }
+    }, 'm-import');
+    fail.onchange = () => { const f = fail.files[0]; if (!f) return; if (f.size > 1000000) { ms('m-import', 'Fail terlalu besar.', 'ralat'); return; }
+      const fr = new FileReader(); fr.onload = () => { rows = parseCsv(fr.result).map(peta); if (!rows.length) { ms('m-import', 'Fail kosong atau format tidak dikenali.', 'ralat'); return; } semak(false); }; fr.readAsText(f); };
+  } });
+
+  // ---------- Pelancaran (Admin) ----------
+  S.daftar({ id: 'pelancaran', label: 'Semak pelancaran', peranan: ['Admin'], bina: d => {
+    const msg = el('div', null, 'mesej'); msg.id = 'm-pelancaran'; d.appendChild(msg); const w = el('div'); d.appendChild(w);
+    const b = butang('Jalankan semakan', 'utama', () => S.rpc('semakPelancaran', [S.token()], r => { kosong(w); const j = jadual(['', 'Semakan', 'Butiran']);
+      r.semakan.forEach(x => { const tr = el('tr'); sel(tr, x.lulus ? '✓' : '✗'); sel(tr, x.nama); sel(tr, x.butir); j.tb.appendChild(tr); }); w.appendChild(j.t);
+      ms('m-pelancaran', r.lulusSemua ? 'Semua semakan lulus.' : 'Ada semakan gagal; selesaikan sebelum membuka akses ibu bapa.', r.lulusSemua ? 'ok' : 'ralat'); }, 'm-pelancaran'));
+    b.style.maxWidth = '200px'; d.insertBefore(b, msg);
+  } });
+
   // ---------- Akaun (semua) ----------
   S.daftar({ id: 'akaun', label: 'Akaun saya', peranan: [], bina: d => {
     d.appendChild(el('h3', 'Tukar kata laluan')); const f = el('div', null, 'baris'); d.appendChild(f);

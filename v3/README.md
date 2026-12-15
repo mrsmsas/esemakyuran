@@ -14,7 +14,7 @@ Data kekal dalam Google Sheet (tab `F1`–`F5` susun atur sedia ada, `Admin`, `T
 | 3 | Kerani: rekod bayaran, muat naik fail transaksi (CSV), batal, carian; skrin staf | **siap (draf untuk semakan)** |
 | 3b | Surat notis (tunggal/berkelompok) dan Kad Rekod Bayaran (A4 landskap) | **siap (draf untuk semakan)** |
 | 4 | Senarai pelajar (tapis/cetak/CSV), tetapkan K, laporan (Bendahari/Admin), pelajar baharu, pengguna, tetapan, tukar kata laluan | **siap (draf untuk semakan)** |
-| 5 | Naik tingkatan dan pelancaran | belum |
+| 5 | Naik tingkatan (arkib + sandaran), import pelajar CSV, senarai semak pelancaran | **siap (draf untuk semakan)** |
 
 ## Peringkat 1 — apa yang ada
 
@@ -69,6 +69,15 @@ Data kekal dalam Google Sheet (tab `F1`–`F5` susun atur sedia ada, `Admin`, `T
 - **Akaun**: tukar kata laluan sendiri (sesi lain ditamatkan).
 - Belum diuji: `insertRowsAfter` pada sheet sebenar, masa pelaksanaan Apps Script untuk sheet besar.
 
+## Peringkat 5 — naik tingkatan, import, pelancaran (`Naik.gs`, `Pelancaran.gs`)
+
+- **Naik tingkatan** (Admin, sekali setahun, selepas bulan caruman terakhir dan semua bayaran dimuat naik): pratonton → taip `NAIK TINGKATAN` → **sandaran penuh fail di Drive** (jika gagal, tiada apa diubah) → sheet `Arkib_<tahun>` (semua baris + tindakan + Y/Q akhir) → F4→F5 … F1→F2, F5 dikeluarkan (tamat) → tarikh asas = hari ini. Y baharu = tunggakan caruman semasa (negatif jika bayar lebih awal); Q baharu = tunggakan yuran. Dibawa: nama, KP, No. Maktab, akaun, kategori, K; **kelas, homeroom dan lajur bayaran tahunan dikosongkan**. Pelajar tamat yang bertunggak memerlukan pengakuan. Tidak boleh diulang pada tahun yang sama.
+- Bayaran dalam tab `Bayaran` kekal (dipadan melalui No. Maktab; ditolak automatik kerana sebelum tarikh asas baharu).
+- **Import pelajar** (Admin, CSV: nama, no_kp, no_maktab, no_akaun, tingkatan, kelas, homeroom, kadar, yuran): pratonton, semua-atau-tiada; semak No. KP/Maktab unik; disisip sebelum baris jumlah.
+- **Semak pelancaran**: senarai semak (Admin, kata laluan hash, kadar K, KP/Maktab unik, bayaran tanpa pelajar, tarikh akhir bayar, logo).
+- **Pelancaran sebenar**: tukar `SS_ID` dalam `Config.gs` kepada sheet sebenar hanya selepas semakan lulus dan dengan kebenaran pemilik; buat salinan sheet dahulu; kekalkan Akses ibu bapa DITUTUP sehingga yakin.
+- Belum diuji: sandaran Drive, `deleteRows` dan masa pelaksanaan pada Apps Script/sheet sebenar. Cuba naik tingkatan pada salinan sheet ujian dahulu.
+
 ## Ujian
 
 ```bash
@@ -78,7 +87,8 @@ node v3/test/bayaran.test.js    # 34 ujian muat naik, rekod manual, batal, caria
 node v3/test/surat.test.js      # 19 ujian surat dan kad
 node v3/test/csv.test.js        # penghurai CSV
 node v3/test/pengurusan.test.js # 37 ujian senarai, K, pelajar baharu, laporan, pengguna, tetapan
-node v3/test/e2e.js             # 26 ujian pelayar (Playwright): Login.html + Staf.html + Staf2.html sebenar
+node v3/test/naik.test.js       # 17 ujian naik tingkatan, import, semakan pelancaran
+node v3/test/e2e.js             # 30 ujian pelayar (Playwright): Login.html + Staf.html + Staf2.html sebenar
 ```
 
 Yang **tidak** diuji secara automatik: paparan sebenar dalam pelayar, `HtmlService`, kebenaran OAuth dan penempatan (deploy) — semak sendiri pada sheet ujian.
@@ -86,6 +96,6 @@ Yang **tidak** diuji secara automatik: paparan sebenar dalam pelayar, `HtmlServi
 ## Pasang (sheet ujian sahaja)
 
 1. Buka projek Apps Script **baharu** yang terikat pada salinan ujian (jangan guna projek yang menunjuk ke sheet sebenar).
-2. Salin `Config.gs`, `Util.gs`, `Pelajar.gs`, `Kewangan.gs`, `Bayaran.gs`, `Surat.gs`, `Laporan.gs`, `Pengurusan.gs`, `Auth.gs`, `Code.gs`, `Login.html`, `Staf.html`, `Staf2.html`, `Stylesheet.html` dan `appsscript.json` (daripada folder `v3/`).
+2. Salin `Config.gs`, `Util.gs`, `Pelajar.gs`, `Kewangan.gs`, `Bayaran.gs`, `Surat.gs`, `Laporan.gs`, `Pengurusan.gs`, `Naik.gs`, `Pelancaran.gs`, `Auth.gs`, `Code.gs`, `Login.html`, `Staf.html`, `Staf2.html`, `Stylesheet.html` dan `appsscript.json` (daripada folder `v3/`).
 3. Dalam `Tetapan`, pastikan baris `AKSES_IBUBAPA` ada nilai `ON` untuk menguji ibu bapa; `OFF` untuk menutup.
 4. Deploy sebagai Web app (Execute as: Me).
