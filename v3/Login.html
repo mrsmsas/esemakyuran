@@ -79,13 +79,21 @@ function paparStatus(r) {
   const t = document.createElement('table'); t.style.cssText = 'width:100%;border-collapse:collapse;font-size:15px';
   const st = r.status;
   baris(t, 'Tunggakan Wang Caruman', wang(st.tunggakanCaruman));
+  if (st.tunggakanLama > 0 && st.tunggakanSemasa > 0) { baris(t, '  • tunggakan terdahulu', wang(st.tunggakanLama)); baris(t, '  • tunggakan bulan semasa', wang(st.tunggakanSemasa)); }
   baris(t, 'Tunggakan Yuran Pendaftaran', wang(st.tunggakanYuran));
   baris(t, 'Jumlah Tunggakan', wang(st.jumlahTunggakan), true);
-  if (st.lebihanCaruman > 0) baris(t, 'Lebihan Bayaran Caruman', wang(st.lebihanCaruman));
+  if (st.dibayarSehingga) baris(t, 'Caruman dibayar sehingga', st.dibayarSehingga);
+  if (st.bayaranAwal > 0) baris(t, 'Bayaran awal (bulan akan datang)', wang(st.bayaranAwal));
   if (st.lebihanYuran > 0) baris(t, 'Lebihan Bayaran Yuran', wang(st.lebihanYuran));
   s.appendChild(t);
   const n = document.createElement('p'); n.style.cssText = 'font-size:12px;color:#5b6675';
   n.textContent = 'Berdasarkan rekod sehingga ' + r.tarikhAsas + ' dan bayaran yang direkodkan selepas itu.'; s.appendChild(n);
+  if (st.kadarTiada) { const w = document.createElement('p'); w.style.cssText = 'font-size:12px;color:#b3261e'; w.textContent = 'Kadar caruman sebulan belum ditetapkan. Sila hubungi pejabat maktab.'; s.appendChild(w); }
+  if (st.rekodBulan && st.rekodBulan.length) {
+    const h4 = document.createElement('h3'); h4.textContent = 'Rekod caruman bulanan'; h4.style.fontSize = '15px'; s.appendChild(h4);
+    const t3 = document.createElement('table'); t3.style.cssText = 'width:100%;border-collapse:collapse;font-size:14px';
+    st.rekodBulan.forEach(m => baris(t3, m.label + (m.tarikh ? ' · ' + m.tarikh : ''), wang(m.dibayar) + (m.penuh ? '' : ' (separa)'))); s.appendChild(t3);
+  }
   if (r.bayaran.length) {
     const h3 = document.createElement('h3'); h3.textContent = 'Bayaran terkini'; h3.style.fontSize = '15px'; s.appendChild(h3);
     const t2 = document.createElement('table'); t2.style.cssText = 'width:100%;border-collapse:collapse;font-size:14px';

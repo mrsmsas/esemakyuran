@@ -25,15 +25,18 @@ Data kekal dalam Google Sheet (tab `F1`–`F5` susun atur sedia ada, `Admin`, `T
 
 ## Peringkat 2 — peraturan kewangan (`Kewangan.gs`)
 
-- Caruman sebulan berbeza bagi setiap pelajar (60/80/100); yang digunakan ialah **kolum Y** (tunggakan caruman), angka asas **sehingga 14 Dis 2026**.
-- **Bayaran ditolak daripada Y** (tunggakan lama dahulu — Y sudah jumlah keseluruhan). Hanya bayaran **bertarikh selepas 14 Dis** dikira; yang pada/sebelumnya sudah ada dalam Y dan **diabaikan**. Tarikh asas boleh ditukar dalam `Tetapan` (`TARIKH_ASAS`, dd/mm/yyyy).
-- **Kolum Z** diabaikan, kecuali jika negatif = **lebihan bayaran**.
-- **Kolum Q** (tunggakan yuran pendaftaran) ditolak oleh bayaran yuran, berasingan daripada caruman. Lebihan yuran dipaparkan berasingan.
-- Kod bayaran dalam fail transaksi: `Wang Caruman` → Y; `Pendaftaran (Baru) Tingkatan 1/4 (2026)`, `Pendaftaran Tingkatan 2–5 (2026)`, `Tunggakan Pendaftaran` → Q. Kod lain **tidak dikira senyap**; ia akan dilaporkan semasa pratonton muat naik (peringkat 3).
-- Bayaran disimpan dalam tab baharu **`Bayaran`** (satu baris satu transaksi; status AKTIF/BATAL). Tab `Lejar` lama tidak digunakan oleh v3.
-- Wang dikira dalam sen (tiada ralat titik terapung). Ibu bapa hanya boleh melihat anak sendiri; fungsi `statusSaya(token)` tidak menerima ID pelajar daripada pelayar.
-
-> **Perlu dipastikan sebelum pelancaran:** kolum Y dan Q dalam F1–F5 mesti **nilai tetap** (bukan formula yang menjumlahkan Lejar/Bayaran), jika tidak bayaran akan ditolak dua kali. Pemeriksaan ini akan ditambah pada peringkat 3.
+- **Kolum Y** = tunggakan caruman sehingga **14 Dis 2026** (tarikh asas; `Tetapan` → `TARIKH_ASAS`). **Kolum Q** = tunggakan yuran pendaftaran. Kedua-duanya mesti nilai tetap.
+- Hanya bayaran **bertarikh selepas tarikh asas** dikira (yang lebih awal sudah ada dalam Y/Q dan diabaikan).
+- **Kolum K** = caruman sebulan pelajar itu (60/80/100 dll.). Caruman dikenakan **Jan–Nov** setiap tahun (`Tetapan` → `BULAN_CARUMAN`, lalai 11).
+- **Susunan peruntukan bayaran caruman** (mengikut tarikh bayaran):
+  1. Tolak **Y** (tunggakan lama) dahulu.
+  2. Baki mengisi **bulan secara berturutan** bermula bulan belum bayar yang paling awal (Jan 2027 untuk pelajar baharu), K sebulan. Bulan yang belum penuh diisi dahulu (bayaran separa).
+  - Contoh: K=80, tiada tunggakan, bayar RM480 pada Jan 2027 → Jan–Jun 2027 (6 × RM80). Y=200, bayar RM480 → RM200 menjelaskan Y, baki RM280 = Jan–Mac + RM40 separa Apr.
+- **Tunggakan tahun baharu bertambah setiap bulan**: setiap bulan berbil yang sudah berlalu (termasuk bulan semasa) menambah K; tunggakan = Y + K × bulan berlalu − bayaran. Wang melebihi itu = **bayaran awal** (dipaparkan sebagai "dibayar sehingga <bulan>").
+- **Kolum Z** diabaikan, kecuali negatif (lebihan lama). Lebihan lama (Z/Y negatif) dibawa sebagai **kredit awal untuk bulan** (bukan untuk menolak Y) dan dipaparkan sebagai "Lebihan dibawa".
+- K kosong/0 → tiada peruntukan bulan dan tiada caruman baharu dikenakan; ditanda untuk disemak.
+- Kod bayaran dalam fail transaksi: `Wang Caruman` → caruman; `Pendaftaran (Baru) Tingkatan 1/4 (2026)`, `Pendaftaran Tingkatan 2–5 (2026)`, `Tunggakan Pendaftaran` → yuran (Q). Kod lain tidak dikira senyap; dilaporkan dalam pratonton.
+- Bayaran disimpan dalam tab baharu **`Bayaran`**; tab `Lejar` lama tidak digunakan oleh v3. Wang dikira dalam sen. Ibu bapa hanya boleh melihat anak sendiri.
 
 ## Peringkat 3 — bayaran
 
@@ -50,7 +53,7 @@ Data kekal dalam Google Sheet (tab `F1`–`F5` susun atur sedia ada, `Admin`, `T
 
 ```bash
 node v3/test/auth.test.js       # 35 ujian log masuk, peranan, suis akses
-node v3/test/kewangan.test.js   # 37 ujian peraturan kewangan dan status ibu bapa
+node v3/test/kewangan.test.js   # 51 ujian peraturan kewangan, peruntukan bulanan dan status ibu bapa
 node v3/test/bayaran.test.js    # 34 ujian muat naik, rekod manual, batal, carian
 node v3/test/csv.test.js        # penghurai CSV
 node v3/test/e2e.js             # 14 ujian pelayar (Playwright): Login.html + Staf.html sebenar

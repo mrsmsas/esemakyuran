@@ -93,9 +93,11 @@ function parseCsv(teks) {
   // ---------- Cari ----------
   function jadualStatus(st) {
     const t = el('table', null, 'j'), tb = el('tbody'); t.appendChild(tb);
-    [['Tunggakan Wang Caruman', st.tunggakanCaruman], ['Tunggakan Yuran Pendaftaran', st.tunggakanYuran], ['Jumlah Tunggakan', st.jumlahTunggakan]].forEach(x => { const tr = el('tr'); sel(tr, x[0]); sel(tr, wangS(x[1]), 'k'); tb.appendChild(tr); });
-    if (st.lebihanCaruman > 0) { const tr = el('tr'); sel(tr, 'Lebihan caruman'); sel(tr, wangS(st.lebihanCaruman), 'k'); tb.appendChild(tr); }
+    [['Tunggakan Wang Caruman', st.tunggakanCaruman], ['  • terdahulu (Y)', st.tunggakanLama], ['  • bulan semasa', st.tunggakanSemasa], ['Tunggakan Yuran Pendaftaran', st.tunggakanYuran], ['Jumlah Tunggakan', st.jumlahTunggakan]].forEach(x => { const tr = el('tr'); sel(tr, x[0]); sel(tr, wangS(x[1]), 'k'); tb.appendChild(tr); });
+    if (st.dibayarSehingga) { const tr = el('tr'); sel(tr, 'Caruman dibayar sehingga'); sel(tr, st.dibayarSehingga, 'k'); tb.appendChild(tr); }
+    if (st.bayaranAwal > 0) { const tr = el('tr'); sel(tr, 'Bayaran awal'); sel(tr, wangS(st.bayaranAwal), 'k'); tb.appendChild(tr); }
     if (st.lebihanYuran > 0) { const tr = el('tr'); sel(tr, 'Lebihan yuran'); sel(tr, wangS(st.lebihanYuran), 'k'); tb.appendChild(tr); }
+    if (st.kadarTiada) { const tr = el('tr'); sel(tr, 'Kadar sebulan (kolum K) belum ditetapkan'); sel(tr, '', 'k'); tb.appendChild(tr); }
     return t;
   }
   function papar(r) {
