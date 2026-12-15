@@ -109,3 +109,13 @@ menghubungi pejabat, dan disenaraikan dalam tab **Semakan** setiap kali `sediaka
 
 - Perlindungan sheet (hanya skrip boleh edit) — hidupkan semasa pelancaran.
 - Lebihan bayaran (baki negatif) tidak dibawa ke tahun depan secara automatik (amaran dipaparkan).
+
+## Status cabang (disatukan 15 Dis 2026)
+
+Cabang ini = eYuran v2 (`sistem-baru` + kerja UI/ujian), ialah **satu-satunya versi yang diteruskan**.
+Empat isu keselamatan lama sudah dibaiki dalam v2: kata laluan di-hash (`Auth.gs`), surat tunggal terikat pada sesi
+(`generateStatementPDF(token, …)` — ibu bapa hanya boleh dapat surat anak sendiri), had percubaan log masuk ibu bapa,
+dan bayaran melalui Lejar (lebihan dikesan, bukan dilog penuh).
+
+Cabang lama yang digantikan (tidak perlu digabung): `jolly-mccarthy` (tampalan sistem lama), `wonderful-newton` (suis tutup capaian),
+`kind-mendel` (nama tab huruf besar — sudah ada dalam v2), `laughing-pasteur` (Resit.gs — digantikan Lejar/Kad), `project-thread`, `jolly-franklin` (sudah termasuk di sini).
