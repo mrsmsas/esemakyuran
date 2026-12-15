@@ -1,0 +1,17 @@
+<style>
+:root{--biru:#0b2545;--biru2:#13315c;--garis:#d9dee7;--ralat:#b3261e;--ok:#1b7f3b}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#eef1f6;color:#1c2430}
+.kad{max-width:420px;margin:6vh auto;background:#fff;border-radius:14px;box-shadow:0 6px 24px rgba(11,37,69,.12);overflow:hidden}
+.kepala{background:var(--biru);color:#fff;padding:22px 24px}
+.kepala h1{margin:0;font-size:20px}.kepala p{margin:4px 0 0;font-size:13px;opacity:.8}
+.tab{display:flex}.tab button{flex:1;padding:14px;border:0;background:#f3f5f9;font-size:15px;cursor:pointer}
+.tab button.aktif{background:#fff;font-weight:600;border-bottom:3px solid var(--biru)}
+form{padding:20px 24px 24px;display:none}form.aktif{display:block}
+label{display:block;font-size:13px;margin:12px 0 4px;color:#44505f}
+input,select{width:100%;padding:11px 12px;border:1px solid var(--garis);border-radius:8px;font-size:16px}
+button.utama{width:100%;margin-top:18px;padding:12px;border:0;border-radius:8px;background:var(--biru2);color:#fff;font-size:16px;cursor:pointer}
+button.utama:disabled{opacity:.6}
+.mesej{margin-top:12px;font-size:14px;min-height:20px}.mesej.ralat{color:var(--ralat)}.mesej.ok{color:var(--ok)}
+.selamat{padding:24px}
+</style>

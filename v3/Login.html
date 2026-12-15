@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<?!= include('Stylesheet') ?>
+</head>
+<body>
+<div class="kad">
+  <div class="kepala"><h1>eYuran</h1><p>MRSM Sultan Azlan Shah</p></div>
+  <div class="tab">
+    <button id="t-ibu" class="aktif" type="button">Ibu Bapa</button>
+    <button id="t-staf" type="button">Staf</button>
+  </div>
+
+  <form id="f-ibu" class="aktif" autocomplete="off">
+    <label for="tingkatan">Tingkatan</label>
+    <select id="tingkatan"></select>
+    <label for="maktab">No. Maktab</label>
+    <input id="maktab" autocomplete="off">
+    <label for="kp">No. Kad Pengenalan pelajar</label>
+    <input id="kp" inputmode="numeric" autocomplete="off">
+    <button class="utama" type="submit">Semak</button>
+    <div class="mesej" id="m-ibu" role="status"></div>
+  </form>
+
+  <form id="f-staf" autocomplete="off">
+    <label for="user">Username</label>
+    <input id="user" autocomplete="username">
+    <label for="pass">Kata laluan</label>
+    <input id="pass" type="password" autocomplete="current-password">
+    <button class="utama" type="submit">Log masuk</button>
+    <div class="mesej" id="m-staf" role="status"></div>
+  </form>
+
+  <div class="selamat" id="selamat" style="display:none"></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let TOKEN = null;
+
+function tunjuk(jenis) {
+  $('t-ibu').classList.toggle('aktif', jenis === 'ibu'); $('t-staf').classList.toggle('aktif', jenis === 'staf');
+  $('f-ibu').classList.toggle('aktif', jenis === 'ibu'); $('f-staf').classList.toggle('aktif', jenis === 'staf');
+}
+$('t-ibu').onclick = () => tunjuk('ibu'); $('t-staf').onclick = () => tunjuk('staf');
+
+function mesej(el, teks, jenis) { el.textContent = teks || ''; el.className = 'mesej ' + (jenis || ''); }
+function panggil(fn, args, butang, el, bila) {
+  butang.disabled = true; mesej(el, 'Sila tunggu…');
+  google.script.run
+    .withSuccessHandler(r => { butang.disabled = false; if (r && r.success) { mesej(el, ''); bila(r); } else mesej(el, (r && r.message) || 'Ralat.', 'ralat'); })
+    .withFailureHandler(e => { butang.disabled = false; mesej(el, 'Ralat sistem. Sila cuba lagi.', 'ralat'); })
+    [fn].apply(null, args);
+}
+function paparMasuk(teks) {
+  $('f-ibu').style.display = 'none'; $('f-staf').style.display = 'none'; document.querySelector('.tab').style.display = 'none';
+  const s = $('selamat'); s.style.display = 'block'; s.textContent = teks;   // textContent: tiada HTML disuntik
+}
+
+google.script.run.withSuccessHandler(list => {
+  const sel = $('tingkatan'); sel.textContent = '';
+  (list || []).forEach(t => { const o = document.createElement('option'); o.value = t; o.textContent = 'Tingkatan ' + t.slice(1); sel.appendChild(o); });
+}).senaraiTingkatan();
+
+$('f-ibu').onsubmit = e => { e.preventDefault();
+  panggil('loginIbuBapa', [$('tingkatan').value, $('maktab').value, $('kp').value], e.submitter || e.target.querySelector('button.utama'), $('m-ibu'),
+    r => { TOKEN = r.token; paparMasuk('Selamat datang. Maklumat pelajar: ' + r.pelajar.nama + ' (' + r.pelajar.noMaktab + '). Paparan status akan ditambah pada peringkat seterusnya.'); });
+};
+$('f-staf').onsubmit = e => { e.preventDefault();
+  panggil('loginStaf', [$('user').value, $('pass').value], e.submitter || e.target.querySelector('button.utama'), $('m-staf'),
+    r => { TOKEN = r.token; paparMasuk('Log masuk berjaya: ' + r.pengguna.nama + ' (' + r.pengguna.peranan + '). Skrin kerja akan ditambah pada peringkat seterusnya.'); });
+};
+</script>
+</body>
+</html>
