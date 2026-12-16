@@ -32,9 +32,9 @@
           const tr = el('tr'); const cb = el('input'); cb.type = 'checkbox'; cb.style.width = 'auto'; cb.dataset.tab = x.tab; cb.dataset.mk = x.noMaktab; sel(tr, '').appendChild(cb);
           sel(tr, x.nama); sel(tr, x.noMaktab); sel(tr, x.tab + ' ' + x.kelas);
           const tdk = sel(tr, '', 'k');
-          if (tulis() && r.pilihan.kadar.length) { const s2 = pilih(r.pilihan.kadar.map(k => [String(k), String(k)]), String(x.kadar)); if (!r.pilihan.kadar.some(k => k === x.kadar)) { const o = el('option', x.kadar ? String(x.kadar) : '—'); o.value = ''; s2.insertBefore(o, s2.firstChild); s2.value = ''; }
+          if (tulis() && !x.dikecualikan && r.pilihan.kadar.length) { const s2 = pilih(r.pilihan.kadar.map(k => [String(k), String(k)]), String(x.kadar)); if (!r.pilihan.kadar.some(k => k === x.kadar)) { const o = el('option', x.kadar ? String(x.kadar) : '—'); o.value = ''; s2.insertBefore(o, s2.firstChild); s2.value = ''; }
             s2.style.cssText = 'width:auto;padding:2px'; s2.onchange = () => { if (!s2.value) return; S.rpc('tetapKadar', [S.token(), x.tab, x.noMaktab, s2.value], () => { ms('m-senarai', 'Kadar ' + x.nama + ' ditetapkan RM' + s2.value + '.', 'ok'); muat(); }, 'm-senarai'); }; tdk.appendChild(s2); }
-          else tdk.textContent = x.kadarTiada ? '—' : wangS(x.kadar).replace('RM ', '');
+          else tdk.textContent = x.dikecualikan ? 'Kecuali' : x.kadarTiada ? '—' : wangS(x.kadar).replace('RM ', '');
           sel(tr, wangS(x.tunggakanCaruman), 'k'); sel(tr, wangS(x.tunggakanYuran), 'k'); sel(tr, wangS(x.jumlahTunggakan), 'k'); sel(tr, x.dibayarSehingga); tb.appendChild(tr);
         });
         hasil.appendChild(t);

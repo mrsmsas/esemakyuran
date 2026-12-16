@@ -143,7 +143,7 @@ function badanKad_(m, akhir) {
   <tr><td>Tunggakan caruman terdahulu pada ${h_(fmtTarikh_(akhirTarikhAsas_()))} (Y)</td><td class="k">${fmtRm_(st.asasCaruman)}</td></tr>
   <tr><td>Tunggakan yuran pendaftaran pada ${h_(fmtTarikh_(akhirTarikhAsas_()))} (Q)</td><td class="k">${fmtRm_(st.asasYuran)}</td></tr>
 </tbody></table>
-${st.kadarTiada ? '<div class="nota">Kadar caruman sebulan belum ditetapkan.</div>' : jadual}
+${st.dikecualikan ? '<div class="nota">Pelajar dikecualikan daripada caruman bulanan.</div>' : st.kadarTiada ? '<div class="nota">Kadar caruman sebulan belum ditetapkan.</div>' : jadual}
 <div class="ringkas">Tunggakan caruman: <b>RM ${fmtRm_(st.tunggakanCaruman)}</b> &nbsp;|&nbsp; Tunggakan yuran pendaftaran: <b>RM ${fmtRm_(st.tunggakanYuran)}</b> &nbsp;|&nbsp; Jumlah tunggakan: <b>RM ${fmtRm_(st.jumlahTunggakan)}</b>${st.dibayarSehingga ? ' &nbsp;|&nbsp; Caruman dibayar sehingga: <b>' + h_(st.dibayarSehingga) + '</b>' : ''}</div>
 <div class="nota">Dicetak pada ${h_(tarikhMalay_(kini))}. Bayaran sebelum atau pada ${h_(fmtTarikh_(akhirTarikhAsas_()))} sudah termasuk dalam tunggakan terdahulu. Cetakan komputer.</div>
 </div>`;

@@ -69,13 +69,17 @@ function peruntukBulan_(bayaran, asasY, kadar, kreditAwal, N, pos0) {
   return { bulan, kolam, bakiY, keY:tunggak };
 }
 
+// Kolum F (KATEGORI) bermula "PENGECUALIAN WANG CARUMAN" (termasuk (MARA), DAN TERIMA WANG SAKU, dll.) = dikecualikan caruman bulanan
+function dikecualikan_(row) { return /^PENGECUALIAN WANG CARUMAN/.test(String(row[COL.KATEGORI - 1] == null ? '' : row[COL.KATEGORI - 1]).replace(/\s+/g, ' ').trim().toUpperCase()); }
+
 // Kira status kewangan seorang pelajar daripada baris F1–F5 dan senarai bayaran aktif.
 //  Y = tunggakan caruman sehingga tarikh asas; K = caruman sebulan; bulan baharu dikenakan K setiap bulan berbil
 //  (termasuk bulan semasa). Hanya bayaran SELEPAS tarikh asas dikira. Semua jumlah keluar dalam RM.
 function kiraStatus_(row, bayaran, akhirAsas, opsyen) {
   opsyen = opsyen || {};
   const N = opsyen.bilBulan || bilBulanCaruman_(), kini = opsyen.sekarang || sekarang_();
-  const asasY = sen_(row[COL.JML_TGK_CARUMAN - 1]), asasQ = sen_(row[COL.JML_TGK_YUR - 1]), z = sen_(row[COL.BAKI - 1]), kadar = Math.max(0, sen_(row[COL.KADAR - 1]));
+  const kecuali = dikecualikan_(row);
+  const asasY = sen_(row[COL.JML_TGK_CARUMAN - 1]), asasQ = sen_(row[COL.JML_TGK_YUR - 1]), z = sen_(row[COL.BAKI - 1]), kadar = kecuali ? 0 : Math.max(0, sen_(row[COL.KADAR - 1]));
   const kreditAwal = Math.max(0, -z) + Math.max(0, -asasY);          // Z negatif = lebihan; Y negatif juga lebihan
   const tgrAsas = Math.max(0, asasY), yuranAsas = Math.max(0, asasQ);
 
@@ -107,7 +111,7 @@ function kiraStatus_(row, bayaran, akhirAsas, opsyen) {
   return {
     tunggakanLama: rm_(tunggakanLama), tunggakanSemasa: rm_(tunggakanSemasa), tunggakanCaruman: rm_(tunggakanLama + tunggakanSemasa),
     tunggakanYuran: rm_(tgrYuran), jumlahTunggakan: rm_(tunggakanLama + tunggakanSemasa + tgrYuran),
-    kadar: rm_(kadar), kadarTiada: kadar <= 0, bulanDikenakan: berlalu, dikenakanSemasa: rm_(dikenakan),
+    kadar: rm_(kadar), kadarTiada: kadar <= 0 && !kecuali, dikecualikan: kecuali, bulanDikenakan: berlalu, dikenakanSemasa: rm_(dikenakan),
     dibayarSehingga: penuh > 0 ? labelBulan_(pos0 + penuh - 1, N).label : '', bilBulanPenuh: penuh, bayaranSeparaBulan: rm_(separa),
     bayaranAwal: rm_(awal), kreditAwal: rm_(kreditAwal), lebihanYuran: rm_(Math.max(0, byrYuran - yuranAsas)),
     asasCaruman: rm_(tgrAsas), asasYuran: rm_(yuranAsas), rekodBulan,

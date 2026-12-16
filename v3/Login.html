@@ -104,7 +104,8 @@ function paparStatus(r) {
   s.appendChild(bs); s.appendChild(ms2);
   const n = document.createElement('p'); n.style.cssText = 'font-size:12px;color:#5b6675';
   n.textContent = 'Berdasarkan rekod sehingga ' + r.tarikhAsas + ' dan bayaran yang direkodkan selepas itu.'; s.appendChild(n);
-  if (st.kadarTiada) { const w = document.createElement('p'); w.style.cssText = 'font-size:12px;color:#b3261e'; w.textContent = 'Kadar caruman sebulan belum ditetapkan. Sila hubungi pejabat maktab.'; s.appendChild(w); }
+  if (st.dikecualikan) { const w = document.createElement('p'); w.style.cssText = 'font-size:12px;color:#555'; w.textContent = 'Pelajar dikecualikan daripada caruman bulanan.'; s.appendChild(w); }
+  else if (st.kadarTiada) { const w = document.createElement('p'); w.style.cssText = 'font-size:12px;color:#b3261e'; w.textContent = 'Kadar caruman sebulan belum ditetapkan. Sila hubungi pejabat maktab.'; s.appendChild(w); }
   if (st.rekodBulan && st.rekodBulan.length) {
     const h4 = document.createElement('h3'); h4.textContent = 'Rekod caruman bulanan'; h4.style.fontSize = '15px'; s.appendChild(h4);
     const t3 = document.createElement('table'); t3.style.cssText = 'width:100%;border-collapse:collapse;font-size:14px';

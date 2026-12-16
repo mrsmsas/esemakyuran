@@ -91,7 +91,7 @@ function senaraiPelajar(token, p) {
     const ringkasan = { bil:s.length, jumlahTunggakan:rm_(s.reduce((t, x) => t + Math.round(x.st.jumlahTunggakan * 100), 0)),
       jumlahCaruman:rm_(s.reduce((t, x) => t + Math.round(x.st.tunggakanCaruman * 100), 0)), jumlahYuran:rm_(s.reduce((t, x) => t + Math.round(x.st.tunggakanYuran * 100), 0)) };
     const baris = x => ({ tab:x.tab, noMaktab:x.noMaktab, nama:x.nama, kelas:x.kelas, homeroom:x.homeroom, kp:topengKp_(x.kp), kadar:x.kadar, tunggakanCaruman:x.st.tunggakanCaruman,
-      tunggakanYuran:x.st.tunggakanYuran, jumlahTunggakan:x.st.jumlahTunggakan, dibayarSehingga:x.st.dibayarSehingga, kadarTiada:x.st.kadarTiada });
+      tunggakanYuran:x.st.tunggakanYuran, jumlahTunggakan:x.st.jumlahTunggakan, dibayarSehingga:x.st.dibayarSehingga, kadarTiada:x.st.kadarTiada, dikecualikan:x.st.dikecualikan });
     const res = { success:true, ringkasan, pilihan:{ kelas:Object.keys(kelasSet).sort(), homeroom:Object.keys(homeSet).sort(), kadar:pilihanKadar_() } };
     if (p.eksport) { if (s.length > 3000) return fail_('Terlalu banyak baris untuk dieksport (maksimum 3000). Perincikan penapis.'); res.baris = s.map(baris); return res; }
     if (p.semuaItems) res.items = s.slice(0, 3000).map(x => ({ tab:x.tab, noMaktab:x.noMaktab }));
