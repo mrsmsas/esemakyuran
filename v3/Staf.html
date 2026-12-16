@@ -1,15 +1,21 @@
 <style>
-.kad.lebar{max-width:880px}
-.bar{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:#f3f5f9;font-size:14px}
-.bar button{border:0;background:none;color:#13315c;cursor:pointer;font-size:14px;text-decoration:underline}
-.panel{padding:16px 20px}.panel h3{margin:0 0 10px;font-size:16px}
-.baris{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}.baris>*{flex:1;min-width:130px}
-table.j{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}
-table.j th,table.j td{border-bottom:1px solid #e3e7ee;padding:6px 8px;text-align:left}table.j td.k,table.j th.k{text-align:right}
-button.k2{padding:8px 12px;border:1px solid #13315c;background:#fff;color:#13315c;border-radius:6px;cursor:pointer;font-size:14px}
-button.k2.merah{border-color:#b3261e;color:#b3261e}button.k2:disabled{opacity:.5}
-.lencana{display:inline-block;padding:2px 8px;border-radius:10px;font-size:12px;background:#e8eef7}.lencana.ok{background:#e1f3e6}.lencana.salah{background:#fbe4e2}
-.nota{font-size:12px;color:#5b6675;margin:6px 0}
+.bar{display:flex;justify-content:space-between;align-items:center;padding:10px 24px;background:#fff;border-bottom:1px solid #e3e7ee;font-size:13px;color:#1c2733;font-weight:600}
+.bar button{border:0;background:none;color:var(--navy);cursor:pointer;font-size:12px;text-decoration:underline}
+#staf .tab{margin:0;border:0;border-radius:0;border-bottom:1px solid #e3e7ee;background:#fff;flex-wrap:wrap}
+#staf .tab button{flex:0 0 auto;padding:12px 16px;background:#fff;color:var(--muted);font-size:13px;border-bottom:3px solid transparent;white-space:nowrap}
+#staf .tab button.aktif{background:#fff;color:var(--navy);border-bottom:3px solid var(--gold)}
+.panel{padding:20px 24px}.panel h3{margin:0 0 12px;font-size:13px;color:var(--navy);border-bottom:2px solid var(--gold);padding-bottom:7px;text-transform:uppercase;letter-spacing:.5px}
+.baris{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}.baris>*{flex:1;min-width:140px}
+table.j{width:100%;border-collapse:collapse;font-size:13px;margin:10px 0;background:#fff}
+table.j th{background:var(--navy);color:#fff;font-size:11px;text-transform:uppercase;padding:8px 10px;text-align:left}
+table.j td{border-bottom:1px solid #eee;padding:8px 10px;text-align:left}table.j th.k,table.j td.k{text-align:right}
+table.j tbody tr:hover td{background:#f4f6fb}
+button.k2{padding:8px 14px;border:1px solid var(--navy);background:#fff;color:var(--navy);border-radius:10px;cursor:pointer;font-size:13px;font-weight:600}
+button.k2:hover{background:var(--navy);color:#fff}
+button.k2.merah{border-color:var(--ralat);color:var(--ralat)}button.k2.merah:hover{background:var(--ralat);color:#fff}button.k2:disabled{opacity:.5;cursor:not-allowed}
+.lencana{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700;background:#e8effa;color:#1d5a99}.lencana.ok{background:#e9f7ef;color:var(--ok)}.lencana.salah{background:#fdeaea;color:var(--ralat)}
+.nota{font-size:12px;color:var(--muted);margin:8px 0}
+@media(max-width:640px){.panel{padding:14px}table.j{display:block;overflow-x:auto;white-space:nowrap}}
 </style>
 <div id="staf" style="display:none">
   <div class="bar"><span id="s-nama"></span><button id="s-keluar" type="button">Log keluar</button></div>

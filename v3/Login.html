@@ -88,8 +88,13 @@ function paparStatus(r) {
   const s = $('selamat'); s.style.display = 'block'; s.textContent = '';
   const h = document.createElement('h2'); h.textContent = r.pelajar.nama; h.style.margin = '0 0 2px'; s.appendChild(h);
   const k = document.createElement('div'); k.textContent = r.pelajar.noMaktab + ' · ' + r.pelajar.kelas; k.style.cssText = 'color:#44505f;font-size:14px;margin-bottom:14px'; s.appendChild(k);
-  const t = document.createElement('table'); t.style.cssText = 'width:100%;border-collapse:collapse;font-size:15px';
+  document.querySelector('.kad').classList.add('sederhana');
   const st = r.status;
+  const bb = document.createElement('div'); bb.className = 'baki-box ' + (st.jumlahTunggakan > 0 ? 'owe' : (st.bayaranAwal > 0 || st.lebihanYuran > 0 ? 'lebihan' : 'ok'));
+  const l1 = document.createElement('div'); l1.className = 'baki-label'; l1.textContent = 'Jumlah tunggakan'; const l2 = document.createElement('div'); l2.className = 'baki-amount'; l2.textContent = wang(st.jumlahTunggakan);
+  const l3 = document.createElement('div'); l3.className = 'baki-sub'; l3.textContent = st.jumlahTunggakan > 0 ? 'Sila jelaskan sebelum tarikh akhir pada surat notis' : (st.dibayarSehingga ? 'Caruman dibayar sehingga ' + st.dibayarSehingga : 'Tiada tunggakan');
+  bb.appendChild(l1); bb.appendChild(l2); bb.appendChild(l3); s.appendChild(bb);
+  const t = document.createElement('table'); t.style.cssText = 'width:100%;border-collapse:collapse;font-size:15px';
   baris(t, 'Tunggakan Wang Caruman', wang(st.tunggakanCaruman));
   if (st.tunggakanLama > 0 && st.tunggakanSemasa > 0) { baris(t, '  • tunggakan terdahulu', wang(st.tunggakanLama)); baris(t, '  • tunggakan bulan semasa', wang(st.tunggakanSemasa)); }
   baris(t, 'Tunggakan Yuran Pendaftaran', wang(st.tunggakanYuran));
