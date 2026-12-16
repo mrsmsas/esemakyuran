@@ -7,7 +7,7 @@
 </head>
 <body>
 <div class="kad">
-  <div class="kepala"><img id="logo-login" class="logo-login" alt="MRSM" style="display:none"><h1>eYuran</h1><p>MRSM Sultan Azlan Shah</p></div>
+  <div class="kepala"><img id="logo-login" alt="Logo MRSM" src="https://upload.wikimedia.org/wikipedia/commons/d/df/Logo_MRSM.png?_=20220825182241" style="height:78px;width:auto;display:block;margin:0 auto 10px"><h1>eYuran</h1><p>MRSM Sultan Azlan Shah</p></div>
   <div class="tab">
     <button id="t-ibu" class="aktif" type="button">Ibu Bapa</button>
     <button id="t-staf" type="button">Staf</button>
@@ -61,7 +61,7 @@ function paparMasuk(teks) {
   const s = $('selamat'); s.style.display = 'block'; s.textContent = teks;   // textContent: tiada HTML disuntik
 }
 
-google.script.run.withSuccessHandler(src => { if (src) { const i = $('logo-login'); i.src = src; i.style.display = 'block'; } }).logoLogin();
+function sembunyiLogo() { $('logo-login').style.display = 'none'; }   // logo hanya pada muka depan
 google.script.run.withSuccessHandler(list => {
   const sel = $('tingkatan'); sel.textContent = '';
   (list || []).forEach(t => { const o = document.createElement('option'); o.value = t; o.textContent = 'Tingkatan ' + t.slice(1); sel.appendChild(o); });
@@ -85,6 +85,7 @@ function baris(jadual, label, nilai, tebal) {
   tr.appendChild(a); tr.appendChild(b); jadual.appendChild(tr);
 }
 function paparStatus(r) {
+  sembunyiLogo();
   $('f-ibu').style.display = 'none'; $('f-staf').style.display = 'none'; document.querySelector('.tab').style.display = 'none';
   const s = $('selamat'); s.style.display = 'block'; s.textContent = '';
   const h = document.createElement('h2'); h.textContent = r.pelajar.nama; h.style.margin = '0 0 2px'; s.appendChild(h);
@@ -132,9 +133,9 @@ $('f-ibu').onsubmit = e => { e.preventDefault();
 };
 $('f-staf').onsubmit = e => { e.preventDefault();
   panggil('loginStaf', [$('user').value, $('pass').value], e.submitter || e.target.querySelector('button.utama'), $('m-staf'),
-    r => { TOKEN = r.token; mulaStaf(TOKEN, r.pengguna); });
+    r => { TOKEN = r.token; sembunyiLogo(); mulaStaf(TOKEN, r.pengguna); });
 };
 </script>
-<div class="pengaki">Dibangunkan oleh Unit HEP dan Unit ICT MRSMSAS</div>
+<div class="pengaki" style="position:fixed;left:0;right:0;bottom:0;text-align:center;font-size:11px;padding:8px;color:#9aa5b5;pointer-events:none">Dibangunkan oleh Unit HEP dan Unit ICT MRSMSAS</div>
 </body>
 </html>
