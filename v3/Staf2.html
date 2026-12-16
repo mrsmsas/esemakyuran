@@ -10,11 +10,11 @@
   const jadual = (kepala, kanan) => { const t = el('table', null, 'j'), th = el('thead'), tb = el('tbody'); t.appendChild(th); t.appendChild(tb); const r = el('tr'); kepala.forEach((x, i) => r.appendChild(el('th', x, kanan && kanan.indexOf(i) > -1 ? 'k' : ''))); th.appendChild(r); return { t, tb }; };
 
   // ---------- Senarai ----------
-  S.daftar({ id: 'senarai', label: 'Senarai pelajar', peranan: [], bina: d => {
+  S.daftar({ id: 'senarai', label: 'Lejar', peranan: [], bina: d => {
     const f = el('div', null, 'baris'); d.appendChild(f);
     const tab = medan(f, 'f-tab', 'Tingkatan', pilih([['', 'Semua'], ['F1', 'F1'], ['F2', 'F2'], ['F3', 'F3'], ['F4', 'F4'], ['F5', 'F5']]));
     const kelas = medan(f, 'f-kelas', 'Kelas', pilih([['', 'Semua']])), hr = medan(f, 'f-hr', 'Homeroom', pilih([['', 'Semua']]));
-    const tg = medan(f, 'f-tg', 'Tunggakan', pilih([['ada', 'Ada tunggakan'], ['semua', 'Semua'], ['tiada', 'Tiada tunggakan'], ['lebihan', 'Ada bayaran awal/lebihan']]));
+    const tg = medan(f, 'f-tg', 'Tunggakan', pilih([['semua', 'Semua'], ['ada', 'Ada tunggakan'], ['tiada', 'Tiada tunggakan'], ['lebihan', 'Ada bayaran awal/lebihan']]));
     const jn = medan(f, 'f-jn', 'Jenis', pilih([['', 'Semua'], ['caruman', 'Caruman'], ['yuran', 'Yuran pendaftaran'], ['tiadaKadar', 'Kadar (K) belum ditetapkan']]));
     const mn = medan(f, 'f-mn', 'Minimum (RM)', input('number')), kt = medan(f, 'f-kt', 'Nama / No. Maktab / No. KP', input()), ss = medan(f, 'f-ss', 'Susun', pilih([['nama', 'Nama'], ['tunggakan', 'Tunggakan (tinggi dahulu)'], ['kelas', 'Kelas'], ['maktab', 'No. Maktab']]));
     const bar = el('div', null, 'baris'); bar.style.margin = '8px 0'; d.appendChild(bar);
@@ -27,15 +27,18 @@
         if (!kelasDiisi) { isi(kelas, '', r.pilihan.kelas); isi(hr, '', r.pilihan.homeroom); kelasDiisi = true; }
         kosong(hasil); semuaItems = r.items || semuaItems;
         info.textContent = r.ringkasan.bil + ' pelajar · jumlah tunggakan ' + wangS(r.ringkasan.jumlahTunggakan) + ' (caruman ' + wangS(r.ringkasan.jumlahCaruman) + ', yuran ' + wangS(r.ringkasan.jumlahYuran) + ')';
-        const { t, tb } = jadual(['', 'Nama', 'Maktab', 'Kelas', 'K', 'Caruman', 'Yuran', 'Jumlah', 'Dibayar hingga'], [4, 5, 6, 7]);
+        const { t, tb } = jadual(['', 'Nama', 'Tingkatan', 'Kelas', 'No. Maktab', 'Kadar Sebulan', 'Tgk. Caruman', 'Tgk. Pendaftaran', 'Jumlah Tunggakan', 'Baki Semasa'], [5, 6, 7, 8, 9]);
+        const dua = v => Number(v || 0).toFixed(2);
         r.baris.forEach(x => {
           const tr = el('tr'); const cb = el('input'); cb.type = 'checkbox'; cb.style.width = 'auto'; cb.dataset.tab = x.tab; cb.dataset.mk = x.noMaktab; sel(tr, '').appendChild(cb);
-          sel(tr, x.nama); sel(tr, x.noMaktab); sel(tr, x.tab + ' ' + x.kelas);
+          sel(tr, x.nama); sel(tr, x.tab.slice(1)); sel(tr, x.kelas); sel(tr, x.noMaktab);
           const tdk = sel(tr, '', 'k');
           if (tulis() && !x.dikecualikan && r.pilihan.kadar.length) { const s2 = pilih(r.pilihan.kadar.map(k => [String(k), String(k)]), String(x.kadar)); if (!r.pilihan.kadar.some(k => k === x.kadar)) { const o = el('option', x.kadar ? String(x.kadar) : '—'); o.value = ''; s2.insertBefore(o, s2.firstChild); s2.value = ''; }
             s2.style.cssText = 'width:auto;padding:2px'; s2.onchange = () => { if (!s2.value) return; S.rpc('tetapKadar', [S.token(), x.tab, x.noMaktab, s2.value], () => { ms('m-senarai', 'Kadar ' + x.nama + ' ditetapkan RM' + s2.value + '.', 'ok'); muat(); }, 'm-senarai'); }; tdk.appendChild(s2); }
-          else tdk.textContent = x.dikecualikan ? 'Kecuali' : x.kadarTiada ? '—' : wangS(x.kadar).replace('RM ', '');
-          sel(tr, wangS(x.tunggakanCaruman), 'k'); sel(tr, wangS(x.tunggakanYuran), 'k'); sel(tr, wangS(x.jumlahTunggakan), 'k'); sel(tr, x.dibayarSehingga); tb.appendChild(tr);
+          else tdk.textContent = x.dikecualikan ? 'Kecuali' : x.kadarTiada ? '—' : dua(x.kadar);
+          sel(tr, dua(x.tunggakanCaruman), 'k'); sel(tr, dua(x.tunggakanYuran), 'k'); sel(tr, dua(x.jumlahTunggakan), 'k');
+          const tb2 = sel(tr, '', 'k'), cls = x.baki > 0 ? 'owe' : x.baki < 0 ? 'lebihan' : 'ok'; const bk = el('span', x.baki < 0 ? 'Lebihan ' + dua(-x.baki) : dua(x.baki), 'sel-baki ' + cls); tb2.appendChild(bk);
+          tb.appendChild(tr);
         });
         hasil.appendChild(t);
         const nav = el('div', null, 'baris'); nav.style.margin = '6px 0';

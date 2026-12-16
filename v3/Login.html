@@ -7,7 +7,7 @@
 </head>
 <body>
 <div class="kad">
-  <div class="kepala"><h1>eYuran</h1><p>MRSM Sultan Azlan Shah</p></div>
+  <div class="kepala"><img id="logo-login" class="logo-login" alt="MRSM" style="display:none"><h1>eYuran</h1><p>MRSM Sultan Azlan Shah</p></div>
   <div class="tab">
     <button id="t-ibu" class="aktif" type="button">Ibu Bapa</button>
     <button id="t-staf" type="button">Staf</button>
@@ -61,6 +61,7 @@ function paparMasuk(teks) {
   const s = $('selamat'); s.style.display = 'block'; s.textContent = teks;   // textContent: tiada HTML disuntik
 }
 
+google.script.run.withSuccessHandler(src => { if (src) { const i = $('logo-login'); i.src = src; i.style.display = 'block'; } }).logoLogin();
 google.script.run.withSuccessHandler(list => {
   const sel = $('tingkatan'); sel.textContent = '';
   (list || []).forEach(t => { const o = document.createElement('option'); o.value = t; o.textContent = 'Tingkatan ' + t.slice(1); sel.appendChild(o); });
@@ -134,5 +135,6 @@ $('f-staf').onsubmit = e => { e.preventDefault();
     r => { TOKEN = r.token; mulaStaf(TOKEN, r.pengguna); });
 };
 </script>
+<div class="pengaki">Dibangunkan oleh Unit HEP dan Unit ICT MRSMSAS</div>
 </body>
 </html>

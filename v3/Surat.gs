@@ -29,7 +29,7 @@ function maklumatCetak_(tab, noMaktab, peta) {
   const mk = normMaktab_(f.row[COL.NO_MAKTAB - 1]);
   const bayaran = peta ? (peta.aktif[mk] || []) : bayaranAktif_(mk);
   return { tab, rowIndex:f.rowIndex, nama:String(f.row[COL.NAMA - 1] || ''), noMaktab:mk, kp:normKp_(f.row[COL.NO_KP - 1]), noAkaun:String(f.row[COL.NO_AKAUN - 1] || ''),
-           kelas:String(f.row[COL.KELAS - 1] || ''), homeroom:String(f.row[COL.GURU - 1] || ''), status:kiraStatus_(f.row, bayaran, akhirTarikhAsas_()), bayaran };
+           kelas:String(f.row[COL.KELAS - 1] || ''), homeroom:String(f.row[COL.GURU - 1] || ''), kategori:String(f.row[COL.KATEGORI - 1] || ''), tarikhDaftar:f.row[COL.TARIKH_DAFTAR - 1], status:kiraStatus_(f.row, bayaran, akhirTarikhAsas_()), bayaran };
 }
 
 // ---------- CSS ----------
@@ -37,8 +37,8 @@ function cssSurat_() {
   return `
   @page { size:A4 portrait; margin:1.2cm 1.8cm 1.2cm 1.8cm; }
   html, body { margin:0; padding:0; font-family:Arial,sans-serif; font-size:9.5pt; color:#000; }
-  .surat { page-break-after:always; }
-  .surat.akhir { page-break-after:auto; }
+  .surat { page-break-after:always; break-after:page; page-break-inside:avoid; break-inside:avoid; height:262mm; overflow:hidden; }
+  .surat.akhir { page-break-after:auto; break-after:auto; }
   table.kop { width:100%; border-collapse:collapse; border-bottom:2.5px solid #000; margin-bottom:4px; }
   td.kop-jata { width:75px; vertical-align:middle; text-align:center; }
   td.kop-teks { vertical-align:middle; text-align:left; padding:0 8px; }
@@ -58,17 +58,27 @@ function cssSurat_() {
 }
 function cssKad_() {
   return `
-  @page { size:A4 landscape; margin:1cm 1.2cm; }
-  html, body { margin:0; padding:0; font-family:Arial,sans-serif; font-size:9pt; color:#000; }
-  .kad { page-break-after:always; } .kad.akhir { page-break-after:auto; }
-  .kad h1 { font-size:13pt; text-align:center; margin:0 0 2px; } .kad h2 { font-size:10.5pt; text-align:center; margin:0 0 8px; }
-  table.id { border-collapse:collapse; width:100%; margin-bottom:8px; } table.id td { padding:2px 6px; font-size:9pt; vertical-align:top; } table.id td.l { width:110px; color:#333; }
-  .tahun { font-weight:bold; margin:8px 0 3px; }
-  table.rekod { width:100%; border-collapse:collapse; font-size:8.5pt; margin-bottom:6px; }
-  table.rekod th { border:1px solid #000; padding:3px 5px; background:#d9d9d9; text-align:center; } table.rekod td { border:1px solid #000; padding:3px 5px; text-align:center; }
-  table.rekod td:first-child { text-align:left; } table.rekod td.k { text-align:right; } .sep { background:#fff6d6; }
-  .ringkas { margin-top:8px; font-size:9pt; } .ringkas b { font-size:9.5pt; }
-  .nota { font-size:7.5pt; color:#444; margin-top:6px; font-style:italic; }`;
+  @page { size:A4 landscape; margin:7mm 8mm; }
+  html, body { margin:0; padding:0; font-family:Arial,Helvetica,sans-serif; font-size:7.6pt; color:#000; }
+  .kad { page-break-after:always; break-after:page; page-break-inside:avoid; height:194mm; overflow:hidden; position:relative; }
+  .kad.akhir { page-break-after:auto; break-after:auto; }
+  table { border-collapse:collapse; }
+  .kepala { width:100%; margin-bottom:4mm; } .kepala td { vertical-align:middle; }
+  .kepala .logo { width:50mm; } .kepala .logo img { height:15mm; width:auto; }
+  .kepala .tajuk { text-align:center; font-weight:bold; font-size:9pt; line-height:1.45; padding-right:50mm; }
+  table.id2 { width:100%; margin-bottom:3mm; } table.id2>tbody>tr>td { vertical-align:top; } td.kiri { width:49.2%; } td.jarak2 { width:1.6%; } td.kanan { width:49.2%; }
+  table.in { width:100%; } table.in td { padding:1.4mm 0; font-size:7.6pt; vertical-align:middle; } table.in td.l { width:36mm; border-bottom:1px dotted #000; } table.in td.v { border-bottom:1px dotted #000; }
+  table.in td.n, table.in td.l.n { border-bottom:0; padding:0.8mm 0; }
+  .kotak { display:inline-block; width:5mm; height:5mm; border:1px solid #000; text-align:center; line-height:5mm; font-size:8.5pt; font-weight:bold; margin-right:0.3mm; }
+  table.kat { margin:5mm 0 0; } table.kat td { padding:0.4mm 4mm 0.4mm 0; font-size:7.6pt; white-space:nowrap; }
+  .cb { display:inline-block; width:3.2mm; height:3.2mm; border:1px solid #000; vertical-align:middle; margin-right:1.4mm; font-size:8pt; line-height:3mm; text-align:center; }
+  .dua { width:100%; } .dua>tbody>tr>td { vertical-align:top; width:49.2%; } .dua>tbody>tr>td.jarak { width:1.6%; }
+  table.tahun { width:100%; table-layout:fixed; border:1px solid #000; } table.tahun td, table.tahun th { border:1px solid #000; padding:0 1.4mm; text-align:center; height:8mm; font-size:7.4pt; overflow:hidden; }
+  table.tahun th { font-size:6.6pt; line-height:1.15; height:8mm; } table.tahun td.bul { text-align:left; font-weight:bold; font-size:6.8pt; } table.tahun td.k { text-align:right; }
+  table.tahun td.atas { text-align:left; height:8mm; border-bottom:1px solid #000; font-size:7.6pt; }
+  .col1 { width:21%; } .col2 { width:17%; } .col3 { width:26%; } .col4 { width:18%; } .col5 { width:18%; }
+  .resit { font-size:6.2pt; line-height:1.1; word-break:break-all; }
+  .nota-kad { font-size:6.2pt; margin-top:2mm; color:#222; }`;
 }
 const bungkus_ = (css, badan) => '<!DOCTYPE html><html><head><meta charset="utf-8"><title>eYuran</title><style>' + css + '</style></head><body>' + badan + '</body></html>';
 
@@ -115,40 +125,55 @@ function htmlSurat_(senarai) {
 }
 
 // ---------- Kad Rekod Bayaran (A4 landskap, satu helaian setiap pelajar) ----------
-function badanKad_(m, akhir) {
-  const st = m.status, N = bilBulanCaruman_(), kini = sekarang_();
-  const mulaPos = awalBulan_(akhirTarikhAsas_(), N), berlalu = st.bulanDikenakan;
-  // Tahun yang dipaparkan: dari tahun bulan pertama hingga tahun bulan terakhir (berbayar atau sudah berlalu)
+const BULAN_KAD_ = ['JANUARI', 'FEBRUARI', 'MAC', 'APRIL', 'MEI', 'JUN', 'JULAI', 'OGOS', 'SEPTEMBER', 'OKTOBER', 'NOVEMBER', 'DISEMBER'];
+function fmtKpKad_(kp) { const d = String(kp || '').replace(/\D/g, ''); return d.length === 12 ? d.slice(0, 6) + '-' + d.slice(6, 8) + '-' + d.slice(8) : String(kp || ''); }
+function tarikhPendek_(d) { return d instanceof Date ? fmtTarikh_(d) : String(d == null ? '' : d); }
+const kotakHuruf_ = v => String(v || '').split('').map(c => '<span class="kotak">' + h_(c) + '</span>').join('');
+const tanda_ = (nama, ya) => '<td><span class="cb">' + (ya ? '&#10003;' : '') + '</span>' + nama + '</td>';
+
+function jadualTahunKad_(m, t, penuh, isi) {   // penuh=false: jadual kosong (tahun sebelum sistem)
+  const st = m.status, N = bilBulanCaruman_(), asas = akhirTarikhAsas_(), mulaPos = awalBulan_(asas, N), berlalu = st.bulanDikenakan;
   const rekod = {}; st.rekodBulan.forEach(r => { rekod[r.tahun + '-' + r.bulan] = r; });
-  const akhirPos = mulaPos + Math.max(berlalu, st.rekodBulan.length) - 1, tahunAwal = Math.floor(mulaPos / N), tahunAkhir = Math.max(tahunAwal, Math.floor(Math.max(akhirPos, mulaPos) / N));
-  let jadual = '';
-  for (let t = tahunAwal; t <= tahunAkhir; t++) {
-    let baris = '';
-    for (let b = 1; b <= N; b++) {
-      const pos = t * N + (b - 1), r = rekod[t + '-' + b], sudahBerlalu = pos < mulaPos + berlalu;
-      const dibayar = r ? r.dibayar : 0, baki = sudahBerlalu ? Math.max(0, st.kadar - dibayar) : 0;
-      baris += `<tr${r && !r.penuh ? ' class="sep"' : ''}><td>${h_(NAMA_BULAN_[b - 1])} ${t}</td><td>${r ? h_(r.tarikh) : ''}</td><td>${r ? h_(r.rujukan) : ''}</td>` +
-               `<td class="k">${r ? fmtRm_(dibayar) : ''}${r && !r.penuh ? ' (separa)' : ''}</td><td class="k">${sudahBerlalu ? fmtRm_(baki) : ''}</td></tr>`;
-    }
-    jadual += `<div class="tahun">Caruman ${t} (RM ${fmtRm_(st.kadar)} sebulan)</div><table class="rekod"><thead><tr><th>Bulan</th><th>Tarikh Bayaran</th><th>No. Resit</th><th>Jumlah Bayaran (RM)</th><th>Baki Bulan (RM)</th></tr></thead><tbody>${baris}</tbody></table>`;
+  const kadar = (isi && !st.kadarTiada && !st.dikecualikan) ? st.kadar : '';
+  let baris = '';
+  const yb = isi ? m.bayaran.filter(b => b.jenis === JENIS_YURAN && b.tarikh && b.tarikh.getTime() > asas.getTime()) : [];
+  const yTgl = yb.length ? fmtTarikh_(yb.map(b => b.tarikh).sort((a, b) => b - a)[0]) : '', yRes = yb.map(b => b.rujukan).filter((x, i, a) => x && a.indexOf(x) === i).join(', '), yJml = yb.reduce((j, b) => j + b.sen, 0) / 100;
+  baris += `<tr><td class="bul">YURAN PENDAFTARAN</td><td>${h_(yTgl)}</td><td class="resit">${h_(yRes)}</td><td class="k">${yb.length ? fmtRm_(yJml) : ''}</td><td class="k">${isi ? fmtRm_(st.tunggakanYuran) : ''}</td></tr>`;
+  for (let b = 1; b <= 12; b++) {
+    const bil = b <= N && isi, pos = t * N + (b - 1), r = bil ? rekod[t + '-' + b] : null, sudah = bil && pos >= mulaPos && pos < mulaPos + berlalu;
+    const dibayar = r ? r.dibayar : 0, baki = sudah ? Math.max(0, st.kadar - dibayar) : '';
+    baris += `<tr><td class="bul">${BULAN_KAD_[b - 1]}</td><td>${r ? h_(r.tarikh) : ''}</td><td class="resit">${r ? h_(r.rujukan) : ''}</td><td class="k">${r ? fmtRm_(dibayar) : ''}</td><td class="k">${sudah ? fmtRm_(baki) : ''}</td></tr>`;
   }
+  return `<table class="tahun"><tr><td colspan="2" class="atas">TAHUN : <b>${t}</b></td><td colspan="3" class="atas">KADAR CARUMAN : RM <b>${kadar === '' ? '' : fmtRm_(kadar)}</b></td></tr>
+<tr><th class="col1">BULAN</th><th class="col2">TARIKH<br>BAYARAN</th><th class="col3">NO. RESIT<br>BAYARAN</th><th class="col4">JUMLAH<br>BAYARAN</th><th class="col5">JUMLAH<br>TUNGGAKAN</th></tr>${baris}</table>`;
+}
+
+// Kad Rekod Bayaran: A4 landskap, satu helaian setiap pelajar; dua jadual tahun (kiri: tahun sebelumnya, kanan: tahun semasa)
+function badanKad_(m, akhir, imej) {
+  const st = m.status, N = bilBulanCaruman_(), asas = akhirTarikhAsas_(), mulaPos = awalBulan_(asas, N), berlalu = st.bulanDikenakan;
+  const akhirPos = mulaPos + Math.max(berlalu, st.rekodBulan.length) - 1, tahunAwal = Math.floor(mulaPos / N), tahunKanan = Math.max(tahunAwal, Math.floor(Math.max(akhirPos, mulaPos) / N));
+  const kat = String(m.kategori || '').toUpperCase(), kecuali = st.dikecualikan;
+  const logo = imej && imej.mrsm ? `<img src="${imej.mrsm}">` : '';
+  const kiriIsi = (tahunKanan - 1) >= tahunAwal;
   return `<div class="kad${akhir ? ' akhir' : ''}">
-<h1>KAD REKOD BAYARAN YURAN PERSEKOLAHAN</h1><h2>MRSM SULTAN AZLAN SHAH</h2>
-<table class="id">
-  <tr><td class="l">Nama</td><td><b>${h_(m.nama)}</b></td><td class="l">No. Maktab</td><td>${h_(m.noMaktab)}</td></tr>
-  <tr><td class="l">No. KP</td><td>${h_(m.kp)}</td><td class="l">No. Akaun</td><td>${h_(m.noAkaun)}</td></tr>
-  <tr><td class="l">Kelas</td><td>${h_(m.tab)} ${h_(m.kelas)}</td><td class="l">Homeroom</td><td>${h_(m.homeroom)}</td></tr>
-</table>
-<table class="rekod" style="width:auto;margin-bottom:6px"><tbody>
-  <tr><td>Tunggakan caruman terdahulu pada ${h_(fmtTarikh_(akhirTarikhAsas_()))} (Y)</td><td class="k">${fmtRm_(st.asasCaruman)}</td></tr>
-  <tr><td>Tunggakan yuran pendaftaran pada ${h_(fmtTarikh_(akhirTarikhAsas_()))} (Q)</td><td class="k">${fmtRm_(st.asasYuran)}</td></tr>
-</tbody></table>
-${st.dikecualikan ? '<div class="nota">Pelajar dikecualikan daripada caruman bulanan.</div>' : st.kadarTiada ? '<div class="nota">Kadar caruman sebulan belum ditetapkan.</div>' : jadual}
-<div class="ringkas">Tunggakan caruman: <b>RM ${fmtRm_(st.tunggakanCaruman)}</b> &nbsp;|&nbsp; Tunggakan yuran pendaftaran: <b>RM ${fmtRm_(st.tunggakanYuran)}</b> &nbsp;|&nbsp; Jumlah tunggakan: <b>RM ${fmtRm_(st.jumlahTunggakan)}</b>${st.dibayarSehingga ? ' &nbsp;|&nbsp; Caruman dibayar sehingga: <b>' + h_(st.dibayarSehingga) + '</b>' : ''}</div>
-<div class="nota">Dicetak pada ${h_(tarikhMalay_(kini))}. Bayaran sebelum atau pada ${h_(fmtTarikh_(akhirTarikhAsas_()))} sudah termasuk dalam tunggakan terdahulu. Cetakan komputer.</div>
+<table class="kepala"><tr><td class="logo">${logo}</td><td class="tajuk">REKOD BAYARAN YURAN PERSEKOLAHAN<br>MAKTAB RENDAH SAINS MARA SULTAN AZLAN SHAH</td></tr></table>
+<table class="id2"><tr><td class="kiri">
+  <table class="in"><tr><td class="l">NAMA PELAJAR</td><td class="v">: <b>${h_(m.nama)}</b></td></tr>
+  <tr><td class="l">NO. KAD PENGENALAN</td><td class="v">: <b>${h_(fmtKpKad_(m.kp))}</b></td></tr>
+  <tr><td class="l">ALAMAT TETAP</td><td class="v">:</td></tr></table>
+  <table class="kat"><tr>${tanda_('AWAM', /AWAM/.test(kat))}${tanda_('BUDI', /BUDI/.test(kat))}${tanda_('PETRONAS', /PETRONAS/.test(kat))}${tanda_('WANG CARUMAN', !kecuali)}</tr><tr>${tanda_('ANAK MARA', /ANAK MARA/.test(kat))}${tanda_('TUNAS GELIGA', /TUNAS/.test(kat))}${tanda_('LAIN-LAIN', /LAIN/.test(kat))}${tanda_('WANG SAKU', /WANG SAKU/.test(kat))}</tr></table>
+</td><td class="jarak2"></td><td class="kanan">
+  <table class="in"><tr><td class="l n">NO. AKAUN</td><td class="n">${kotakHuruf_(m.noAkaun)}</td></tr>
+  <tr><td class="l n">NO. MAKTAB</td><td class="n">${kotakHuruf_(m.noMaktab)}</td></tr>
+  <tr><td class="l">NO. TELEFON</td><td class="v">:</td></tr>
+  <tr><td class="l">TARIKH DAFTAR</td><td class="v">: <b>${h_(tarikhPendek_(m.tarikhDaftar))}</b></td></tr>
+  <tr><td class="l">HOMEROOM</td><td class="v">: <b>${h_(m.homeroom)}</b></td></tr></table>
+</td></tr></table>
+<table class="dua"><tr><td>${jadualTahunKad_(m, tahunKanan - 1, true, kiriIsi)}</td><td class="jarak"></td><td>${jadualTahunKad_(m, tahunKanan, true, true)}</td></tr></table>
+<div class="nota-kad">${kecuali ? 'Pelajar dikecualikan daripada caruman bulanan. ' : st.kadarTiada ? 'Kadar caruman sebulan belum ditetapkan. ' : ''}Jumlah tunggakan caruman: <b>RM ${fmtRm_(st.tunggakanCaruman)}</b> &nbsp;|&nbsp; Yuran pendaftaran: <b>RM ${fmtRm_(st.tunggakanYuran)}</b> &nbsp;|&nbsp; Termasuk tunggakan terdahulu pada ${h_(fmtTarikh_(asas))}: caruman RM ${fmtRm_(st.asasCaruman)}, yuran RM ${fmtRm_(st.asasYuran)} (tarikh/resit tiada dalam sistem)${st.dibayarSehingga ? ' &nbsp;|&nbsp; Caruman dibayar sehingga: <b>' + h_(st.dibayarSehingga) + '</b>' : ''}. Dicetak ${h_(tarikhMalay_(sekarang_()))}.</div>
 </div>`;
 }
-function htmlKad_(senarai) { return bungkus_(cssKad_(), senarai.map((m, i) => badanKad_(m, i === senarai.length - 1)).join('')); }
+function htmlKad_(senarai) { const imej = { mrsm:imejB64_(LOGO_FILE_ID) }; return bungkus_(cssKad_(), senarai.map((m, i) => badanKad_(m, i === senarai.length - 1, imej)).join('')); }
 
 // ---------- API ----------
 function suratSaya(token) {
