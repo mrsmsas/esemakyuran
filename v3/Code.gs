@@ -6,6 +6,7 @@ function doGet() {
   return HtmlService.createTemplateFromFile('Login')
     .evaluate()
     .setTitle('eYuran — MRSM Sultan Azlan Shah')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)   // benarkan dibuka dalam halaman GitHub Pages (iframe)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 // Logo MRSM untuk skrin log masuk (fail awam; kosong jika tak dapat dicapai)
